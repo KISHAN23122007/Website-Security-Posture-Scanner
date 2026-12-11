@@ -1,81 +1,91 @@
 # Website Security Posture Scanner
 
-A full-stack website security posture monitoring application that helps website owners assess security configurations, monitor findings, identify regressions and track security posture over time.
+A Python-based website security assessment tool with a web dashboard, command-line interface, scheduled monitoring, batch scanning, finding history, and report generation.
 
-The application combines a Python FastAPI backend, interactive browser-based dashboard, REST API, command-line interface, SQLite database, scheduled monitoring and printable security assessment reports.
+The project helps website owners assess common security configuration weaknesses and monitor changes in their website security posture.
 
-**Application type:** Full-stack web application  
-**Backend:** Python and FastAPI  
-**Frontend:** Interactive browser-based dashboard  
-**Interfaces:** REST API and command-line interface  
-**Database:** SQLite  
-**Package version:** 0.1.0  
-**Python requirement:** 3.12 or newer
+---
 
 ## 1. Features
 
-### Dashboard and web application
+- **Web dashboard:** View registered websites, scan results, findings, security scores, and historical trends.
+- **CLI:** Run individual scans, batch scans, and the automatic scheduler.
+- **Security checks:** Perform seven categories of website security checks.
+- **Ownership verification:** Verify control of external websites before assessment.
+- **Target safety:** Apply URL validation, IP restrictions, redirect revalidation, and bounded network requests.
+- **Batch scanning:** Scan multiple registered websites with bounded concurrency.
+- **Monitoring:** Track finding status and changes between scans.
+- **Reporting:** Generate reports with sensitive evidence redaction.
+- **Notifications:** Support scheduled notification processing and SMTP-based delivery.
+- **Local demonstration:** Includes a demonstration application factory for authorized loopback lab targets.
 
-- Browser-based security monitoring dashboard.
-- Website registration and management.
-- Security posture overview and score visualization.
-- Interactive charts and security metrics.
-- Scan history and finding details.
-- Finding lifecycle and regression tracking.
-- Printable security assessment reports.
+## 2. Security checks
 
-### Website security assessment
+The scanner performs the following checks:
 
-The scanner implements seven bounded security checks:
-
-| Check | Description |
+| Check | What it assesses |
 |---|---|
-| HTTP security headers | Evaluates important HTTP security headers and policies. |
-| Cookie security | Checks Secure, HttpOnly, SameSite and cookie prefix attributes. |
-| TLS configuration | Assesses supported TLS protocols and the negotiated cipher suite. |
-| Certificate validation | Evaluates certificate validity, hostname, trust chain and expiry. |
-| HTTPS redirect | Checks HTTP-to-HTTPS redirect behavior and unsafe redirect conditions. |
-| Mixed content | Identifies insecure resource references in the registered landing page. |
-| Exposed paths | Checks a fixed list of potentially exposed files and resources. |
+| HTTP security headers | Presence and configuration of important security headers |
+| Cookie security | Cookie attributes such as Secure, HttpOnly, and SameSite |
+| TLS configuration | Supported TLS protocols and negotiated cipher information |
+| Certificate validation | HTTPS certificate validity and verification |
+| HTTPS redirect | Whether HTTP requests are redirected to HTTPS |
+| Mixed content | Mixed-content references detected on the landing page |
+| Exposed paths | Responses from a predefined set of potentially sensitive paths |
 
-### Monitoring and reporting
+The scanner is designed for security configuration assessment. It does not attempt to exploit vulnerabilities.
 
-- Individual website scans.
-- Bounded batch scanning.
-- Severity-weighted security posture scoring.
-- Finding severity and lifecycle tracking.
-- Detection of new and reappearing findings.
-- Scheduled monitoring.
-- SMTP-based notification workflow.
-- Nginx and Apache remediation guidance.
-- Printable assessment reports.
+## 3. Technology stack
 
-### Ownership verification and safety
+- Python 3.12 or later
+- FastAPI
+- Uvicorn
+- SQLAlchemy
+- SQLite
+- HTTPX
+- HTML, CSS, and JavaScript
+- Pytest
 
-- DNS TXT ownership verification.
-- HTTPS file-token ownership verification.
-- Explicit authorization for local demonstration environments.
-- URL validation and connection-time IP validation.
-- Redirect-hop revalidation.
-- SSRF protection.
-- Bounded response sizes, request timeouts and redirect limits.
-- Local operator access restrictions.
+## 4. Requirements
 
-## 2. Requirements
+Before installation, ensure that you have:
 
-- Python 3.12 or newer.
-- pip.
-- A supported operating system.
-- Network access to explicitly authorized targets.
-- An SMTP mail catcher or SMTP relay if email notifications are required.
+- Python 3.12 or later
+- pip
+- Git (if cloning the repository)
+- A terminal or command prompt
 
-## 3. Installation
-
-Clone or extract the repository and enter its root directory:
+Check your Python installation:
 
 ```bash
-cd website-security-posture-scanner
+python3 --version
 ```
+
+On Windows:
+
+```powershell
+python --version
+```
+
+## 5. Download the project
+
+### Option A: Clone using Git
+
+```bash
+git clone https://github.com/KISHAN23122007/Website-Security-Posture-Scanner.git
+cd Website-Security-Posture-Scanner
+```
+
+### Option B: Download ZIP
+
+1. Open the [GitHub repository](https://github.com/KISHAN23122007/Website-Security-Posture-Scanner).
+2. Select **Code → Download ZIP**.
+3. Extract the downloaded archive.
+4. Open a terminal inside the extracted project directory.
+
+## 6. Installation
+
+### Linux
 
 Create a virtual environment:
 
@@ -83,200 +93,205 @@ Create a virtual environment:
 python3 -m venv .venv
 ```
 
-Activate it on Linux:
+Activate it:
 
 ```bash
 source .venv/bin/activate
 ```
 
-On Windows PowerShell:
-
-```powershell
-.venv\Scripts\Activate.ps1
-```
-
-Upgrade pip and install the application:
+Upgrade pip and install the project:
 
 ```bash
 python -m pip install --upgrade pip
-python -m pip install -e .
+pip install -e .
 ```
 
-For development and automated testing:
+To install development and testing dependencies as well:
 
 ```bash
-python -m pip install -e ".[dev]"
+pip install -e ".[dev]"
 ```
 
-## 4. Environment Configuration
+### Windows PowerShell
 
-The repository includes `.env.example` as a reference configuration.
+Create a virtual environment:
 
-Create a local configuration file:
+```powershell
+python -m venv .venv
+```
+
+Activate it:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+```
+
+Install the project:
+
+```powershell
+python -m pip install --upgrade pip
+pip install -e .
+```
+
+For development and testing dependencies:
+
+```powershell
+pip install -e ".[dev]"
+```
+
+## 7. Start the web application
+
+The repository includes a local demonstration application factory that starts the FastAPI backend and dashboard.
+
+After installing the project, activate the virtual environment and run the following command from the project root.
+
+### Linux
 
 ```bash
-cp .env.example .env
+source .venv/bin/activate
+export CEHPOINT_DATABASE_URL="sqlite:///./cehpoint_scanner.db"
+uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
 ```
 
-**Important:** The application does not automatically load `.env` files. Export the selected environment variables before starting the application.
+### Windows PowerShell
 
-On Linux:
+```powershell
+.\.venv\Scripts\Activate.ps1
+$env:CEHPOINT_DATABASE_URL = "sqlite:///./cehpoint_scanner.db"
+uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
+```
+
+Once the server starts, open the dashboard:
+
+**http://127.0.0.1:8000**
+
+Keep the terminal running while using the application. Press `Ctrl+C` to stop the server.
+
+**Important:** This command starts the included local demonstration application. It is not a general production deployment configuration. The dashboard is deliberately bound to the local loopback interface. Do not expose the operator dashboard directly to the public internet.
+
+## 8. Configuration
+
+The repository includes an `.env.example` file as a reference for configuration.
+
+The application reads configuration from environment variables. Creating an `.env` file does not automatically load those variables; export or set them in your environment before starting the application.
+
+### Database configuration
+
+The `CEHPOINT_DATABASE_URL` variable selects the database connection.
+
+Example using SQLite:
 
 ```bash
-set -a
-source .env
-set +a
+export CEHPOINT_DATABASE_URL="sqlite:///./cehpoint_scanner.db"
 ```
 
-Configuration covers:
+PowerShell:
 
-- Database connection.
-- Trusted local demonstration origins.
-- SMTP enablement and server settings.
-- Notification sender and recipient.
-- Notification retry limits and timing.
-
-Keep credentials, passwords, tokens and other secrets out of version control.
-
-## 5. Starting the Web Application
-
-Start the FastAPI application using the installed application's ASGI entry point and Uvicorn.
-
-Bind the server to the local machine on port `8000`.
-
-Open the dashboard:
-
-```text
-http://127.0.0.1:8000
+```powershell
+$env:CEHPOINT_DATABASE_URL = "sqlite:///./cehpoint_scanner.db"
 ```
 
-The application uses local operator security restrictions and SSRF protections. Do not expose the operator dashboard directly to the public internet.
+### Trusted local demonstration origins
 
-The exact ASGI module path is defined by the installed Python package.
+The `CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS` setting controls explicitly approved local lab origins. Use only the origins intended for your authorized local demonstration.
 
-## 6. Website Ownership Verification and Local Labs
+Do not add arbitrary external websites or private network destinations to bypass target-safety restrictions.
 
-External websites must pass ownership verification before scanning.
+Keep local environment files, credentials, and database files out of version control.
 
-Supported verification methods:
-
-- DNS TXT record verification.
-- HTTPS file-token verification.
-
-Local demonstration targets require explicit authorization through the trusted local-lab origin allowlist.
-
-The default trusted local-lab allowlist is empty.
-
-### Local demonstration environment
+## 9. Local demonstration targets
 
 The demonstration factory authorizes four specific loopback origins:
 
-| Demonstration target | Origin |
+| Target | URL |
 |---|---|
 | Nginx vulnerable | `http://127.0.0.1:8081` |
 | Nginx hardened | `http://127.0.0.1:8082` |
 | Apache vulnerable | `http://127.0.0.1:8083` |
 | Apache hardened | `http://127.0.0.1:8084` |
 
-The demonstration application uses a dedicated application factory. The factory file must be present in the project root, and the corresponding local demonstration services must already be running.
+The corresponding local web services must be running before scanning these targets.
 
-## 7. Command-Line Interface
+The demonstration uses HTTP on loopback. It does not demonstrate live HTTPS certificate or TLS assessment.
 
-The application includes a command-line interface for individual scans, batch scans and scheduled monitoring.
+## 10. First use
 
-The installed command provides help and version information.
+1. Start the local demonstration application.
+2. Open the dashboard at `http://127.0.0.1:8000`.
+3. Review the available dashboard features.
+4. Register or select an authorized website.
+5. Complete ownership verification where required.
+6. Run a scan.
+7. Review the security score, findings, and check results.
+8. Use scan history and reports to review changes.
 
-### Individual scanning
+Only assess websites that you own or have explicit authorization to test.
 
-A scan can be started using a registered website identifier.
+## 11. Command-line interface
 
-The CLI supports:
+The project provides a CLI for individual scans, batch scans, and scheduled monitoring.
 
-- Selecting a database.
-- Authorizing a registered local demonstration origin.
-- Selecting individual security checks.
-- Producing machine-readable JSON output.
-- Configuring severity thresholds for automated workflows.
+Display general help:
+
+```bash
+cehpoint-scanner --help
+```
+
+Display the installed version:
+
+```bash
+cehpoint-scanner --version
+```
+
+View command-specific help:
+
+```bash
+cehpoint-scanner scan --help
+cehpoint-scanner batch --help
+cehpoint-scanner scheduler --help
+```
+
+The CLI provides:
+
+| Command | Purpose |
+|---|---|
+| `scan` | Execute an individual scan for a registered website |
+| `batch` | Execute a failure-isolated batch scan |
+| `scheduler` | Run scheduled scanning and notification processing |
 
 ### Batch scanning
 
-Batch scanning supports:
+- Supports 1–50 registered websites per batch.
+- Uses bounded concurrency of up to four workers.
+- Isolates failures between individual batch items.
 
-- 1–50 distinct registered website identifiers.
-- 1–4 concurrent workers.
-- Configurable delay between website scans.
-
-### Supported check identifiers
-
-| Identifier | Description |
-|---|---|
-| `security_headers` | HTTP security headers |
-| `tls` | TLS protocol and cipher checks |
-| `certificate` | Certificate validation |
-| `cookies` | Cookie security attributes |
-| `https_redirect` | HTTPS redirect behavior |
-| `mixed_content` | Mixed content detection |
-| `exposed_paths` | Fixed exposed-path checks |
-
-### CI exit codes
+### Exit codes
 
 | Exit code | Meaning |
 |---|---|
-| `0` | Complete scan with no findings meeting or exceeding the selected severity. |
-| `1` | Complete scan with findings meeting or exceeding the selected severity. |
-| `2` | Incomplete or failed scan, authorization failure, invalid input or operational error. |
+| `0` | Complete scan with no findings meeting or exceeding the configured failure threshold |
+| `1` | Complete scan with findings meeting or exceeding the configured failure threshold |
+| `2` | Incomplete or failed scan, authorization failure, invalid input, or operational error |
 
-## 8. Scheduled Monitoring and Notifications
+Use the command-specific help output for available arguments and options.
 
-The application includes a scheduler for scheduled scans and notification outbox dispatch.
+## 12. Notifications
 
-SMTP configuration supports local mail catchers such as Mailpit and authorized SMTP relays.
+The project includes scheduled notification processing and SMTP-based delivery.
 
-Regression notifications are generated through the notification workflow. Actual email delivery should be confirmed through the configured SMTP receiver.
+A local SMTP mail catcher can be used during development and demonstration to inspect outgoing messages without delivering them to real recipients.
 
-## 9. Local Demonstration Environment
+SMTP configuration and notification behavior depend on the environment settings supplied to the application.
 
-The application was demonstrated using four local websites:
+Never commit real SMTP credentials or mail account passwords.
 
-| Web server | Configuration |
-|---|---|
-| Nginx | Vulnerable |
-| Nginx | Hardened |
-| Apache | Vulnerable |
-| Apache | Hardened |
+## 13. Scoring methodology
 
-The demonstration services use loopback addresses and explicit trusted-origin authorization.
+The scanner uses a project-defined security posture score.
 
-The vulnerable and hardened configurations provide a practical comparison of website security posture.
+Finding deductions:
 
-## 10. Demonstration Results
-
-The following results were observed during the four-site demonstration scans:
-
-| Demonstration website | Security score | Open findings |
-|---|---:|---:|
-| Nginx Vulnerable | 28/100 | 8 |
-| Nginx Hardened | 85/100 | 1 |
-| Apache Vulnerable | 28/100 | 8 |
-| Apache Hardened | 85/100 | 1 |
-
-### Observations
-
-- Both vulnerable configurations scored 28/100.
-- Both hardened configurations scored 85/100.
-- The hardened configurations improved the observed score by 57 points.
-- Each hardened configuration retained one open finding.
-- The four demonstration websites completed 28 out of 28 configured checks.
-
-These results represent the specific local demonstration configurations. They do not establish that a website is completely secure.
-
-The demonstration websites use HTTP on loopback interfaces. Consequently, the live four-site demonstration does not demonstrate HTTPS certificate and live TLS assessment behavior.
-
-## 11. Security Posture Scoring
-
-The application calculates a weighted security posture score using finding severity deductions.
-
-| Severity | Score deduction |
+| Severity | Deduction |
 |---|---:|
 | Critical | 25 |
 | High | 15 |
@@ -284,129 +299,183 @@ The application calculates a weighted security posture score using finding sever
 | Low | 3 |
 | Informational | 0 |
 
-The score is calculated from a maximum of 100, with a minimum of zero. Duplicate findings are accounted for through finding fingerprints.
+The score is calculated as:
 
-The score is published only when all requested checks have completed successfully enough to produce a complete assessment. Incomplete assessments are marked unscored.
+`Score = max(0, 100 - total finding deductions)`
 
-The score is a project-defined posture indicator. It is not a CVSS score, certification or guarantee of security.
+The dashboard uses the following score bands:
 
-## 12. Automated Testing
+| Score | Assessment |
+|---|---|
+| 90–100 | Strong |
+| 75–89 | Good |
+| 60–74 | Needs improvement |
+| 40–59 | Poor |
+| 0–39 | Critical posture |
+
+Finding fingerprints help prevent duplicate observations from being counted as separate issues. Incomplete checks do not receive a misleading completed-scan score.
+
+**Scoring note:** This is a project-defined posture score. It is not a CVSS score and should not be interpreted as one.
+
+## 14. Demonstration results
+
+The following results are recorded from the configured local demonstration environment:
+
+| Demonstration target | Score | Open findings | Completed checks |
+|---|---:|---:|---:|
+| Nginx vulnerable | 28/100 | 8 | 28/28 |
+| Nginx hardened | 85/100 | 1 | 28/28 |
+| Apache vulnerable | 28/100 | 8 | 28/28 |
+| Apache hardened | 85/100 | 1 | 28/28 |
+
+These are recorded demonstration results, not guaranteed results for other environments. Actual findings and scores depend on the target configuration and scan conditions.
+
+## 15. Testing
+
+The project uses Pytest for automated testing.
 
 Install development dependencies:
 
 ```bash
-python -m pip install -e ".[dev]"
+pip install -e ".[dev]"
 ```
 
-Run the automated test suite:
+Run the test suite:
 
 ```bash
-python -m pytest -q
+pytest
 ```
 
-### Previously recorded test result
+**Previously recorded test result:** 734 passed, 0 failed, in 110.46 seconds.
 
-The recorded final project-copy test run reported:
+This is a historical test result, not a claim that the current checkout has just been tested. Run the test suite on your installation to obtain its current result.
 
-```text
-```
-
-- Passed tests: 734.
-- Failed tests: 0.
-- Runtime: 110.46 seconds.
-- Warning: Starlette deprecation warning concerning `httpx` integration with `starlette.testclient`.
-
-This is a previously recorded test result, not a claim that tests were rerun after documentation changes.
-
-## 13. Project Structure
+## 16. Project structure
 
 ```text
-website-security-posture-scanner/
-│
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── REQUIREMENTS_TRACEABILITY.md
-│   ├── APPLICATION_WORKFLOW.md
-│   └── SECURITY_CHECKS.md
-│
-├── lab/
-├── reports/
-├── releases/
-├── scripts/
-├── evidence/
+Website-Security-Posture-Scanner/
 │
 ├── src/
-│   └── <python-package>/
-│       ├── dashboard/
-│       ├── checks/
-│       ├── storage/
+│   └── cehpoint_scanner/
+│       ├── __init__.py
+│       ├── __main__.py
 │       ├── main.py
 │       ├── cli.py
 │       ├── batch_scanner.py
-│       ├── scheduler.py
-│       ├── reports.py
 │       ├── scan_engine.py
 │       ├── safe_transport.py
 │       ├── target_safety.py
+│       ├── ownership_verification.py
 │       ├── scoring.py
-│       └── ownership_verification.py
+│       ├── scheduler.py
+│       ├── reports.py
+│       │
+│       ├── checks/
+│       │   ├── certificate.py
+│       │   ├── cookies.py
+│       │   ├── exposed_paths.py
+│       │   ├── https_redirect.py
+│       │   ├── mixed_content.py
+│       │   ├── security_headers.py
+│       │   ├── tls.py
+│       │   └── models.py
+│       │
+│       ├── storage/
+│       │   ├── batch_repository.py
+│       │   ├── db.py
+│       │   ├── models.py
+│       │   ├── repository.py
+│       │   ├── sanitization.py
+│       │   └── schedule_repository.py
+│       │
+│       └── dashboard/
+│           ├── index.html
+│           ├── styles.css
+│           ├── api.js
+│           ├── app.js
+│           ├── charts.js
+│           ├── dom.js
+│           └── views.js
+│
+├── docs/
+│   ├── ARCHITECTURE.md
+│   ├── APPLICATION_WORKFLOW.md
+│   ├── REQUIREMENTS_TRACEABILITY.md
+│   └── SECURITY_CHECKS.md
 │
 ├── tests/
+├── pyproject.toml
 ├── .env.example
-├── MANIFEST.in
+├── .gitignore
 ├── CHANGELOG.md
 ├── README.md
-└── pyproject.toml
+└── DEVELOPMENT.md
 ```
 
-Additional project files and demonstration assets may be present depending on the repository distribution.
+The exact files included in a release may vary by version.
 
-## 14. Security Limitations
+## 17. Security design
 
-The scanner is designed for bounded security posture assessment, not unrestricted penetration testing.
+The scanner incorporates safeguards intended to reduce the risk of unsafe network assessment:
 
-1. External websites must pass ownership verification before scanning.
-2. Local demonstration targets must be explicitly authorized.
-3. The scanner does not perform exploitation or unrestricted crawling.
-4. Mixed-content analysis is limited to the registered landing page; it does not execute JavaScript or inspect runtime-injected content.
-5. Exposed-path assessment probes five predefined paths rather than performing directory brute force.
-6. TLS cipher assessment evaluates the negotiated cipher rather than exhaustively enumerating all server-supported cipher suites.
-7. TLS 1.3 forward secrecy is not independently assessed.
-8. Certificate key strength, signature algorithms and revocation status are outside the current certificate check scope.
-9. Exposed response content is not retained or persisted.
-10. Security posture scores are assessment indicators, not proof of security.
+- URL and target validation.
+- DNS resolution and private or restricted IP checks.
+- IP pinning while preserving the intended Host and TLS SNI values.
+- Redirect validation instead of blindly following redirects.
+- Blocking HTTPS-to-HTTP downgrade redirects.
+- Bounded connection and response timeouts.
+- Response-size limits.
+- Restricted request methods.
+- Disabled automatic proxy inheritance.
+- Ownership verification for external targets.
+- Local operator restrictions for sensitive actions.
+- Redaction of sensitive evidence in reports.
 
-Only assess websites and infrastructure for which you have explicit authorization.
+These safeguards do not make unrestricted scanning safe. Use the scanner only within an authorized scope.
 
-## 15. Responsible Use
+## 18. Known limitations
 
-This application is intended for authorized defensive security assessment, configuration monitoring and educational demonstration.
+The current version has the following limitations:
 
-Users are responsible for ensuring that they have permission to assess their targets and comply with applicable laws, policies and service agreements.
+- It does not exploit vulnerabilities or execute attack payloads.
+- It does not perform unrestricted website crawling.
+- Mixed-content assessment is limited to the registered landing page.
+- It does not execute JavaScript to discover dynamically generated content.
+- Exposed-path assessment uses a predefined list of paths.
+- TLS assessment reports negotiated connection information but does not independently establish every TLS security property.
+- TLS 1.3 forward secrecy is not independently assessed.
+- Certificate key strength, signature algorithm, and revocation status are outside the current assessment scope.
+- The scanner does not retain exposed response content as report evidence.
+- A local HTTP demonstration cannot validate real HTTPS certificate behavior.
 
-Never commit credentials, verification tokens, private keys or sensitive assessment information to version control.
+A clean scan should not be interpreted as proof that a website is completely secure.
 
-## 16. Documentation
+## 19. Responsible use
 
-Additional technical documentation:
+Use this project only on:
 
-- `docs/ARCHITECTURE.md` — application components and technical architecture.
-- `docs/REQUIREMENTS_TRACEABILITY.md` — requirement implementation and evidence mapping.
-- `docs/APPLICATION_WORKFLOW.md` — application usage and scan workflow.
-- `docs/SECURITY_CHECKS.md` — detailed explanation of the seven security checks.
-- `CHANGELOG.md` — project development history and notable changes.
+- Websites and infrastructure you own.
+- Local lab environments.
+- Systems for which you have explicit written authorization.
 
-## 17. Project Information
+Do not use the scanner to probe third-party websites without permission. Respect the approved assessment scope and applicable laws and policies.
 
-**Project:** Website Security Posture Scanner  
-**Category:** Web Application Security / Security Posture Monitoring  
-**Application:** Full-stack web application  
-**Backend:** Python and FastAPI  
-**Frontend:** Browser-based interactive dashboard  
-**Database:** SQLite  
-**Interfaces:** REST API and command-line interface  
-**Version:** 0.1.0
+## 20. Documentation
 
-The `trusted_local_lab_origins` policy controls explicitly approved local lab targets. Configure it using `CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS` and leave it empty unless authorizing known local targets.
+Additional project documentation:
 
-The `trusted_local_lab_origins` policy controls explicitly approved local lab targets. Configure it using `CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS` and leave it empty unless authorizing known local targets.
+- [Architecture](docs/ARCHITECTURE.md)
+- [Application workflow](docs/APPLICATION_WORKFLOW.md)
+- [Requirements traceability](docs/REQUIREMENTS_TRACEABILITY.md)
+- [Security checks](docs/SECURITY_CHECKS.md)
+- [Changelog](CHANGELOG.md)
+- [Development guide](DEVELOPMENT.md)
+
+## 21. Repository
+
+**GitHub:** https://github.com/KISHAN23122007/Website-Security-Posture-Scanner
+
+---
+
+**Website Security Posture Scanner**  
+A practical website security assessment and monitoring project.
