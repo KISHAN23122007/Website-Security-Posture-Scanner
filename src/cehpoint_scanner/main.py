@@ -1496,7 +1496,13 @@ def create_app(
     now_fn: Callable[[], datetime] | None = None,
 ) -> FastAPI:
     """Create the configured FastAPI application for local operator posture management."""
-    effective_policy = policy if policy is not None else ScannerPolicyConfig()
+    effective_policy = policy if policy is not None else ScannerPolicyConfig(
+        trusted_local_lab_origins=tuple(
+            item.strip()
+            for item in os.environ.get("CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS", "").split(",")
+            if item.strip()
+        )
+    )
     runtime = _RuntimeState(
         database_url=database_url,
         policy=effective_policy,

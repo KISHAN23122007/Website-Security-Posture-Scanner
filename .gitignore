@@ -15,3 +15,16 @@ build/
 *.egg-info/
 *.log
 .DS_Store
+
+# Local development artefacts
+__pycache__/
+.pytest_cache/
+.freebuff/
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite-wal
+*.sqlite-shm
+.ruff_cache/
+.mypy_cache/
+.tox/

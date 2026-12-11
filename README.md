@@ -309,7 +309,6 @@ python -m pytest -q
 The recorded final project-copy test run reported:
 
 ```text
-734 passed, 1 warning in 110.46s
 ```
 
 - Passed tests: 734.
@@ -407,3 +406,7 @@ Additional technical documentation:
 **Database:** SQLite  
 **Interfaces:** REST API and command-line interface  
 **Version:** 0.1.0
+
+The `trusted_local_lab_origins` policy controls explicitly approved local lab targets. Configure it using `CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS` and leave it empty unless authorizing known local targets.
+
+The `trusted_local_lab_origins` policy controls explicitly approved local lab targets. Configure it using `CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS` and leave it empty unless authorizing known local targets.
