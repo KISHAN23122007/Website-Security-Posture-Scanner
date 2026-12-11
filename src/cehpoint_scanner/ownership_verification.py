@@ -407,6 +407,8 @@ def _parse_dns_txt_response(
         raise DNSLookupError("dns_lookup_error", "DNS packet is not a response.")
     if (flags & 0x7800) != 0:
         raise DNSLookupError("dns_lookup_error", "Unexpected DNS response opcode.")
+    if (flags & 0x0200) != 0:
+        raise DNSLookupError("dns_lookup_error", "DNS response remains truncated.")
 
     rcode = flags & 0x000F
     if rcode == _DNS_RCODE_NXDOMAIN:
@@ -537,7 +539,11 @@ def _query_single_nameserver(
         (tcp_len,) = struct.unpack("!H", len_prefix)
         if tcp_len < 12 or tcp_len > max_tcp_bytes:
             raise DNSLookupError("dns_lookup_error", "Invalid DNS TCP response length.")
-        return _recv_exact(tcp_sock, tcp_len, deadline=deadline)
+        tcp_resp = _recv_exact(tcp_sock, tcp_len, deadline=deadline)
+        _, tcp_flags = struct.unpack("!HH", tcp_resp[:4])
+        if (tcp_flags & 0x0200) != 0:
+            raise DNSLookupError("dns_lookup_error", "DNS TCP fallback response remains truncated.")
+        return tcp_resp
 
 
 def query_dns_txt_records(
@@ -601,10 +607,11 @@ def _extract_http_token_candidates(
         return ProbeOutcome(error_code="http_unexpected_status")
 
     raw_content_type = response.headers.get("content-type")
-    if raw_content_type is not None:
-        media_type = raw_content_type.split(";", 1)[0].strip().lower()
-        if media_type != "text/plain":
-            return ProbeOutcome(error_code="http_invalid_content_type")
+    if raw_content_type is None:
+        return ProbeOutcome(error_code="http_invalid_content_type")
+    media_type = raw_content_type.split(";", 1)[0].strip().lower()
+    if media_type != "text/plain":
+        return ProbeOutcome(error_code="http_invalid_content_type")
 
     body = response.body
     if body is None or not body or b"\x00" in body:
@@ -615,7 +622,19 @@ def _extract_http_token_candidates(
     except UnicodeDecodeError:
         return ProbeOutcome(error_code="http_invalid_body")
 
-    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    # Preserve lone trailing '\r' and all leading/trailing spaces/tabs; only strip CR in CRLF.
+    raw_parts = text.split("\n")
+    last_idx = len(raw_parts) - 1
+    lines = [
+        line_value
+        for idx, part in enumerate(raw_parts)
+        if (
+            line_value := (
+                part[:-1] if idx < last_idx and part.endswith("\r") else part
+            )
+        )
+        != ""
+    ]
     if not lines or len(lines) > max_lines:
         return ProbeOutcome(error_code="http_invalid_body")
 

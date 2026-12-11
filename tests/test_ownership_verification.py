@@ -601,6 +601,56 @@ class TestDNSTXTClientAndVerification:
             )
             tc_out = svc_tc.verify_challenge(tcp_issue.challenge.id, now=_T0 + timedelta(seconds=16))
 
+        # 4. Exact-match enforcement on DNS TXT values & multi-hop CNAME + compressed owner pointer:
+        # Whitespace-modified DNS TXT records must be strictly rejected.
+        ws_dns = svc.issue_challenge(site.id, method="dns_txt", max_attempts=5, now=_T0 + timedelta(seconds=20))
+        ws_tok = ws_dns.raw_token
+
+        def _whitespace_dns_udp(query: bytes) -> bytes:
+            return _build_dns_response(
+                query,
+                answers=(
+                    ("_cehpoint-verification.dns.example.com", 16, _encode_txt_rdata(f" {ws_tok}".encode("ascii"))),
+                    ("_cehpoint-verification.dns.example.com", 16, _encode_txt_rdata(f"{ws_tok} ".encode("ascii"))),
+                    ("_cehpoint-verification.dns.example.com", 16, _encode_txt_rdata(f"  {ws_tok}  ".encode("ascii"))),
+                    ("_cehpoint-verification.dns.example.com", 16, _encode_txt_rdata(f"\t{ws_tok}\t".encode("ascii"))),
+                ),
+            )
+
+        with _run_dns_udp_server(_whitespace_dns_udp) as p_ws:
+            svc_ws = OwnershipVerificationService(
+                svc._challenge_repo,
+                site_repo=sites,
+                dns_config=DNSResolverConfig(nameservers=(("127.0.0.1", p_ws),), timeout_seconds=2.0),
+            )
+            ws_out = svc_ws.verify_challenge(ws_dns.challenge.id, now=_T0 + timedelta(seconds=21))
+        assert ws_out.verified is False
+        assert ws_out.error_code == "token_not_found"
+
+        # Multi-hop CNAME chain (2 hops) + compressed TXT owner pointer (0xC0 0x0C) verifies cleanly.
+        def _multihop_cname_udp(query: bytes) -> bytes:
+            qid, *_ = struct.unpack("!HHHHHH", query[:12])
+            q_sec = query[12:]
+            hdr = struct.pack("!HHHHHH", qid, 0x8180, 1, 3, 0, 0)
+            c1_rdata = _encode_wire_name("hop1.cdn.example")
+            c2_rdata = _encode_wire_name("hop2.cdn.example")
+            txt_rdata = _encode_txt_rdata(ws_tok.encode("ascii"))
+            # RR1 uses compression pointer 0xC0 0x0C pointing back to question QNAME!
+            rr1 = struct.pack("!HHHIH", 0xC00C, 5, 1, 60, len(c1_rdata)) + c1_rdata
+            rr2 = _encode_wire_name("hop1.cdn.example") + struct.pack("!HHIH", 5, 1, 60, len(c2_rdata)) + c2_rdata
+            rr3 = _encode_wire_name("hop2.cdn.example") + struct.pack("!HHIH", 16, 1, 60, len(txt_rdata)) + txt_rdata
+            return hdr + q_sec + rr1 + rr2 + rr3
+
+        with _run_dns_udp_server(_multihop_cname_udp) as p_mc:
+            svc_mc = OwnershipVerificationService(
+                svc._challenge_repo,
+                site_repo=sites,
+                dns_config=DNSResolverConfig(nameservers=(("127.0.0.1", p_mc),), timeout_seconds=2.0),
+            )
+            mc_out = svc_mc.verify_challenge(ws_dns.challenge.id, now=_T0 + timedelta(seconds=22))
+        assert mc_out.verified is True
+        assert mc_out.challenge.status == "verified"
+
         assert tc_out.verified is True
         assert tc_out.challenge.status == "verified"
 
@@ -816,6 +866,163 @@ class TestDNSTXTClientAndVerification:
         assert bounded_out.verified is False
         assert bounded_out.error_code == "token_not_found"
 
+    def test_dns_parser_malformed_packets_pointers_oversize_limits_and_sender_spoof_guard(
+        self,
+    ) -> None:
+        qname = "_cehpoint-verification.hardening.example.com"
+
+        # 1. Malformed packets (<12B header, unsupported label tag 0x80, non-zero opcode,
+        # truncated RR RDATA, truncated TXT segment length, oversized TXT exceeding max_record_chars).
+        with _run_dns_udp_server(lambda _q: b"\x00" * 6) as p_short:
+            with pytest.raises(DNSLookupError) as exc_short:
+                query_dns_txt_records(
+                    qname,
+                    config=DNSResolverConfig(nameservers=(("127.0.0.1", p_short),), timeout_seconds=1.0),
+                )
+            assert exc_short.value.error_code == "dns_lookup_error"
+
+        fake_q = ov_mod._build_dns_txt_query(qname, qid=777)
+        # Non-zero opcode (bits 14..11 != 0)
+        bad_opcode = struct.pack("!HHHHHH", 777, 0x8800, 1, 0, 0, 0) + fake_q[12:]
+        with pytest.raises(DNSLookupError, match="opcode"):
+            ov_mod._parse_dns_txt_response(
+                bad_opcode, expected_qid=777, expected_qname=qname, max_records=10, max_record_chars=128
+            )
+        # Unsupported DNS label type tag (0x80)
+        bad_label_tag = struct.pack("!HHHHHH", 777, 0x8180, 1, 1, 0, 0) + fake_q[12:] + b"\x80abc"
+        with pytest.raises(DNSLookupError) as exc_tag:
+            ov_mod._parse_dns_txt_response(
+                bad_label_tag, expected_qid=777, expected_qname=qname, max_records=10, max_record_chars=128
+            )
+        assert exc_tag.value.error_code == "dns_lookup_error"
+        # Out-of-bounds compression pointer (0xC0 0xFF)
+        oob_ptr = struct.pack("!HHHHHH", 777, 0x8180, 1, 1, 0, 0) + fake_q[12:] + b"\xc0\xff"
+        with pytest.raises(DNSLookupError) as exc_oob:
+            ov_mod._parse_dns_txt_response(
+                oob_ptr, expected_qid=777, expected_qname=qname, max_records=10, max_record_chars=128
+            )
+        assert exc_oob.value.error_code == "dns_lookup_error"
+        # Overlong pointer chain exceeding _DNS_MAX_POINTER_JUMPS (32)
+        chain_pkt = bytearray(struct.pack("!HHHHHH", 777, 0x8180, 1, 1, 0, 0) + fake_q[12:])
+        start_chain = len(chain_pkt)
+        for i in range(35):
+            next_pos = start_chain + (i + 1) * 2
+            chain_pkt.extend(struct.pack("!H", 0xC000 | next_pos))
+        chain_pkt.extend(b"\x00" + struct.pack("!HHIH", 16, 1, 60, 0))
+        with pytest.raises(DNSLookupError) as exc_jumps:
+            ov_mod._parse_dns_txt_response(
+                bytes(chain_pkt),
+                expected_qid=777,
+                expected_qname=qname,
+                max_records=10,
+                max_record_chars=128,
+            )
+        assert exc_jumps.value.error_code == "dns_lookup_error"
+        # Truncated TXT segment length (seg_len=50 inside 5-byte RDATA)
+        trunc_txt = (
+            struct.pack("!HHHHHH", 777, 0x8180, 1, 1, 0, 0)
+            + fake_q[12:]
+            + struct.pack("!HHHIH", 0xC00C, 16, 1, 60, 5)
+            + b"\x32abcd"
+        )
+        with pytest.raises(DNSLookupError) as exc_seg:
+            ov_mod._parse_dns_txt_response(
+                trunc_txt, expected_qid=777, expected_qname=qname, max_records=10, max_record_chars=128
+            )
+        assert exc_seg.value.error_code == "dns_lookup_error"
+        # Record exceeding max_record_chars is safely ignored/filtered on wire
+        overlong_txt = _build_dns_response(
+            fake_q,
+            answers=((qname, 16, _encode_txt_rdata(b"a" * 100)),),
+        )
+        assert (
+            ov_mod._parse_dns_txt_response(
+                overlong_txt,
+                expected_qid=777,
+                expected_qname=qname,
+                max_records=10,
+                max_record_chars=64,
+            )
+            == ()
+        )
+
+        # 2. UDP response spoofing from wrong source port is ignored cleanly.
+        attacker_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        attacker_sock.bind(("127.0.0.1", 0))
+        real_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        real_sock.bind(("127.0.0.1", 0))
+        real_port = real_sock.getsockname()[1]
+        stop_spoof = threading.Event()
+        valid_reply_token = "cehpoint-verify-AUTHENTIC_SERVER_REPLY_123456"
+        spoofed_token = "cehpoint-verify-SPOOFED_ATTACKER_REPLY_123456"
+
+        def _serve_with_spoof() -> None:
+            real_sock.settimeout(2.0)
+            try:
+                data, client_addr = real_sock.recvfrom(4096)
+            except OSError:
+                return
+            # First, attacker socket sends a spoofed reply with matching QID from wrong UDP port!
+            spoof_pkt = _build_dns_response(
+                data, answers=((qname, 16, _encode_txt_rdata(spoofed_token.encode("ascii"))),)
+            )
+            attacker_sock.sendto(spoof_pkt, client_addr)
+            time.sleep(0.02)
+            # Then legitimate server responds from expected port.
+            if not stop_spoof.is_set():
+                real_pkt = _build_dns_response(
+                    data,
+                    answers=((qname, 16, _encode_txt_rdata(valid_reply_token.encode("ascii"))),),
+                )
+                real_sock.sendto(real_pkt, client_addr)
+
+        th = threading.Thread(target=_serve_with_spoof, daemon=True)
+        th.start()
+        try:
+            records = query_dns_txt_records(
+                qname,
+                config=DNSResolverConfig(nameservers=(("127.0.0.1", real_port),), timeout_seconds=1.5),
+            )
+            assert records == (valid_reply_token,)
+        finally:
+            stop_spoof.set()
+            real_sock.close()
+            attacker_sock.close()
+            th.join(timeout=2.0)
+
+    def test_dns_tcp_fallback_rejects_tc1_truncated_response(self) -> None:
+        _, sites, challenges, _, svc = _setup_services()
+        site = sites.register_site(name="TCP TC1", target_url="https://tcfail.example.com", now=_T0)
+        issued = svc.issue_challenge(site.id, method="dns_txt", now=_T0)
+        qname = "_cehpoint-verification.tcfail.example.com"
+
+        def _tc1_with_valid_token(query: bytes) -> bytes:
+            return _build_dns_response(
+                query,
+                tc=True,
+                answers=(
+                    (qname, 16, _encode_txt_rdata(issued.raw_token.encode("ascii"))),
+                ),
+            )
+
+        with _run_dns_udp_tcp_server(_tc1_with_valid_token, _tc1_with_valid_token) as p_tc1:
+            with pytest.raises(DNSLookupError) as exc_tc:
+                query_dns_txt_records(
+                    qname,
+                    config=DNSResolverConfig(nameservers=(("127.0.0.1", p_tc1),), timeout_seconds=1.5),
+                )
+            assert exc_tc.value.error_code == "dns_lookup_error"
+
+            svc_tc = OwnershipVerificationService(
+                challenges,
+                site_repo=sites,
+                dns_config=DNSResolverConfig(nameservers=(("127.0.0.1", p_tc1),), timeout_seconds=1.5),
+            )
+            out = svc_tc.verify_challenge(issued.challenge.id, now=_T0 + timedelta(seconds=1))
+            assert out.verified is False
+            assert out.error_code == "dns_lookup_error"
+            assert out.site.verification_status == "unverified"
+
     def test_dns_wire_rejects_zero_or_multiple_questions(self) -> None:
         qname = "_cehpoint-verification.qdcount.example.com"
         token_rdata = _encode_txt_rdata(b"cehpoint-verify-ABCDEFGHIJKLMNOPQRSTUVWXYZ")
@@ -948,15 +1155,24 @@ class TestHTTPFileTokenAndRedirectGuards:
                 assert out.site.verification_status == "unverified"
                 assert len(requested_paths) == calls_before + 1
 
-            # 2. Reject HTTP 404, HTML/JSON/empty Content-Type, missing Content-Type HTML,
-            # NUL bytes, invalid UTF-8, >64 lines, substring match, empty, and oversized bodies.
+            # 2. Reject HTTP 404, HTML/JSON/empty/missing Content-Type (even with exact token!),
+            # whitespace-altered tokens, substring match, NUL bytes, invalid UTF-8, >64 lines,
+            # blank-only, and oversized bodies.
             response_mode["location"] = None
             bad_cases: list[tuple[int, str | None, bytes, str]] = [
                 (404, "text/plain", raw_token.encode("ascii"), "http_unexpected_status"),
                 (200, "text/html; charset=utf-8", raw_token.encode("ascii"), "http_invalid_content_type"),
                 (200, "application/json", raw_token.encode("ascii"), "http_invalid_content_type"),
                 (200, "", raw_token.encode("ascii"), "http_invalid_content_type"),
-                (200, None, f"<!doctype html><html><body>{raw_token}</body></html>\n".encode("ascii"), "token_not_found"),
+                (200, None, raw_token.encode("ascii"), "http_invalid_content_type"),
+                (200, None, f"<!doctype html><html><body>{raw_token}</body></html>\n".encode("ascii"), "http_invalid_content_type"),
+                (200, "text/plain", f"  {raw_token}  \n".encode("ascii"), "token_not_found"),
+                (200, "text/plain", f" {raw_token}\n".encode("ascii"), "token_not_found"),
+                (200, "text/plain", f"{raw_token} \n".encode("ascii"), "token_not_found"),
+                (200, "text/plain", f"\t{raw_token}\t\n".encode("ascii"), "token_not_found"),
+                (200, "text/plain", f"{raw_token}\r".encode("ascii"), "token_not_found"),
+                (200, "text/plain", f"# header\r\n{raw_token}\r".encode("ascii"), "token_not_found"),
+                (200, "text/plain", f"{raw_token}\r\r\n".encode("ascii"), "token_not_found"),
                 (200, "text/plain", f"token={raw_token}\n".encode("ascii"), "token_not_found"),
                 (200, "text/plain", raw_token.encode("ascii") + b"\x00", "http_invalid_body"),
                 (200, "text/plain", b"\xff\xfe\xfd", "http_invalid_body"),
@@ -966,10 +1182,11 @@ class TestHTTPFileTokenAndRedirectGuards:
                     ("\n".join(["filler-line"] * 65 + [raw_token])).encode("ascii"),
                     "http_invalid_body",
                 ),
-                (200, "text/plain", b"   \n", "http_invalid_body"),
+                (200, "text/plain", b"\r\n\n", "http_invalid_body"),
+                (200, "text/plain", b"   \n", "token_not_found"),
                 (200, "text/plain", b"A" * 9000, "http_size_limit"),
             ]
-            ch2 = svc.issue_challenge(site.id, method="file_token", max_attempts=15, now=_T0 + timedelta(seconds=20))
+            ch2 = svc.issue_challenge(site.id, method="file_token", max_attempts=25, now=_T0 + timedelta(seconds=20))
             for idx, (st, ct, body_bytes, expected_err) in enumerate(bad_cases, start=1):
                 response_mode.update({"status": st, "content_type": ct, "body": body_bytes})
                 out = svc.verify_challenge(ch2.challenge.id, now=_T0 + timedelta(seconds=20 + idx))
@@ -977,21 +1194,35 @@ class TestHTTPFileTokenAndRedirectGuards:
                 assert out.error_code == expected_err
                 assert out.site.verification_status == "unverified"
 
-            # 3. Exact line token in 200 text/plain verifies challenge & unlocks ScanExecutionService gate.
+            # 3. Exact CRLF and exact LF lines verify cleanly and unlock ScanExecutionService.
             response_mode.update(
                 {
                     "status": 200,
                     "content_type": "text/plain; charset=utf-8",
-                    "body": f"# verification proof\n  {ch2.raw_token}  \n".encode("ascii"),
+                    "body": f"# verification proof\r\n{ch2.raw_token}\r\n".encode("ascii"),
                     "location": None,
                 }
             )
-            ok_out = svc.verify_challenge(ch2.challenge.id, now=_T0 + timedelta(seconds=35))
+            ok_out = svc.verify_challenge(ch2.challenge.id, now=_T0 + timedelta(seconds=50))
             assert ok_out.verified is True
             assert ok_out.challenge.status == "verified"
             assert ok_out.site.verification_status == "verified"
             assert ok_out.site.verification_method == "file_token"
             assert all(p == "/.well-known/cehpoint-verification.txt" for p in requested_paths)
+
+            # LF line ending also verifies cleanly.
+            ch3 = svc.issue_challenge(site.id, method="file_token", now=_T0 + timedelta(seconds=60))
+            response_mode.update(
+                {
+                    "status": 200,
+                    "content_type": "text/plain",
+                    "body": f"# lf proof\n{ch3.raw_token}\n".encode("ascii"),
+                    "location": None,
+                }
+            )
+            lf_out = svc.verify_challenge(ch3.challenge.id, now=_T0 + timedelta(seconds=61))
+            assert lf_out.verified is True
+            assert lf_out.challenge.status == "verified"
 
             # Confirm ScanRepository now authorizes the FR-02 verified site!
             scan_view = scans.enqueue_scan(site_id=site.id, requested_checks=("security_headers",))

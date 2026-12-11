@@ -20,8 +20,14 @@ dev = [
     "pytest",
 ]
 
+[project.scripts]
+cehpoint-scanner = "cehpoint_scanner.cli:entrypoint"
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+cehpoint_scanner = ["dashboard/*.html", "dashboard/*.css", "dashboard/*.js"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

@@ -86,12 +86,12 @@ class TestSchemaInitializationAndMigration:
     """Verify v3 initialization, v1->v2->v3 upgrade, and idempotent re-initialization."""
 
     def test_fresh_db_initializes_at_version_3_with_ownership_challenges_table(self) -> None:
-        assert CURRENT_SCHEMA_VERSION == 3
+        assert CURRENT_SCHEMA_VERSION == 7
         engine = create_sqlite_engine("sqlite:///:memory:")
         ver1 = init_db(engine)
         ver2 = init_db(engine)
-        assert ver1 == 3
-        assert ver2 == 3
+        assert ver1 == CURRENT_SCHEMA_VERSION
+        assert ver2 == CURRENT_SCHEMA_VERSION
 
         def _inspect(session: Session) -> tuple[list[int], list[str], set[str]]:
             versions = list(
@@ -117,7 +117,7 @@ class TestSchemaInitializationAndMigration:
             return versions, tables, triggers
 
         versions, tables, triggers = run_read_tx(engine, _inspect)
-        assert versions == [3]
+        assert versions == [CURRENT_SCHEMA_VERSION]
         assert tables == ["ownership_challenges"]
         assert triggers == {
             "trg_ownership_challenges_insert_guard",
@@ -183,8 +183,8 @@ class TestSchemaInitializationAndMigration:
         engine = create_sqlite_engine(f"sqlite:///{db_file}")
         upgraded_ver = init_db(engine)
         again_ver = init_db(engine)
-        assert upgraded_ver == 3
-        assert again_ver == 3
+        assert upgraded_ver == CURRENT_SCHEMA_VERSION
+        assert again_ver == CURRENT_SCHEMA_VERSION
 
         def _check(session: Session) -> tuple[list[int], int, int]:
             migs = list(
@@ -199,7 +199,7 @@ class TestSchemaInitializationAndMigration:
             return migs, site_count, cat_count
 
         migs, site_count, cat_count = run_read_tx(engine, _check)
-        assert migs == [1, 2, 3]
+        assert migs == [1, 2, 3, 4, 5, 6, CURRENT_SCHEMA_VERSION]
         assert site_count == 1
         assert cat_count == len(REGISTERED_CHECK_SPECS)
 
@@ -395,27 +395,40 @@ class TestChallengeConstraintsTriggersAndLifecycle:
                 now=_T1 + timedelta(seconds=2),
             )
 
-        # Claim attempt 2 and resolve with valid token amidst unrelated TXT entries.
+        # Claim attempt 2 and confirm whitespace-modified token is strictly rejected (attempt 2 consumed),
+        # then claim attempt 3 and resolve cleanly with exact token amidst unrelated TXT entries.
         claimed_2 = challenges.claim_attempt(c.id, now=_T2)
         assert claimed_2.attempt_count == 2
-        c_ok, s_ok = challenges.resolve_attempt(
+        c_ws_fail, s_ws_fail = challenges.resolve_attempt(
             c.id,
             claimed_attempt=claimed_2.attempt_count,
-            candidate_tokens=["v=spf1 -all", f"  {raw_token}  "],
+            candidate_tokens=["v=spf1 -all", f"  {raw_token}  ", f" {raw_token}", f"{raw_token} "],
             now=_T2 + timedelta(seconds=1),
         )
+        assert c_ws_fail.status == "pending"
+        assert c_ws_fail.last_error_code == "token_not_found"
+        assert s_ws_fail.verification_status == "unverified"
+
+        claimed_3 = challenges.claim_attempt(c.id, now=_T2 + timedelta(seconds=2))
+        assert claimed_3.attempt_count == 3
+        c_ok, s_ok = challenges.resolve_attempt(
+            c.id,
+            claimed_attempt=claimed_3.attempt_count,
+            candidate_tokens=["v=spf1 -all", raw_token],
+            now=_T2 + timedelta(seconds=3),
+        )
         assert c_ok.status == "verified"
-        assert c_ok.consumed_at == _T2 + timedelta(seconds=1)
+        assert c_ok.consumed_at == _T2 + timedelta(seconds=3)
         assert c_ok.last_error_code is None
         assert s_ok.verification_status == "verified"
         assert s_ok.verification_method == "dns_txt"
-        assert s_ok.verified_at == _T2 + timedelta(seconds=1)
+        assert s_ok.verified_at == _T2 + timedelta(seconds=3)
 
         # Replay after verified is strictly rejected.
         with pytest.raises(InvalidStateTransitionError):
             challenges.claim_attempt(c.id, now=_T3)
         with pytest.raises(InvalidStateTransitionError):
-            challenges.resolve_attempt(c.id, claimed_attempt=2, candidate_tokens=[raw_token], now=_T3)
+            challenges.resolve_attempt(c.id, claimed_attempt=3, candidate_tokens=[raw_token], now=_T3)
 
     def test_expiry_exhaustion_rate_limit_and_sqlite_trigger_guards(self) -> None:
         engine, _, sites, challenges, _ = _setup_repo()
@@ -1008,11 +1021,11 @@ class TestSecurityReviewFindingsRemediations:
         assert tables == []
         assert site_count == 1
 
-        # Restore triggers and confirm clean v1 -> v2 -> v3 recovery.
+        # Restore triggers and confirm clean v1 -> v2 -> v3 -> v4 recovery.
         monkeypatch.undo()
-        assert init_db(engine) == 3
+        assert init_db(engine) == CURRENT_SCHEMA_VERSION
         versions_ok, tables_ok, site_count_ok = run_read_tx(engine, _inspect_after_fail)
-        assert versions_ok == [1, 2, 3]
+        assert versions_ok == [1, 2, 3, 4, 5, 6, CURRENT_SCHEMA_VERSION]
         assert tables_ok == ["ownership_challenges"]
         assert site_count_ok == 1
 
@@ -1433,9 +1446,9 @@ class TestV2ToV3MigrationAndTriggerRefresh:
         _build_pre_remediation_v2_db(db_file, challenge_rows_sql=legacy_rows)
 
         engine = create_sqlite_engine(f"sqlite:///{db_file}")
-        assert init_db(engine) == 3
-        # Repeated init_db() must remain idempotent at v3.
-        assert init_db(engine) == 3
+        assert init_db(engine) == CURRENT_SCHEMA_VERSION
+        # Repeated init_db() must remain idempotent at current schema version.
+        assert init_db(engine) == CURRENT_SCHEMA_VERSION
 
         def _inspect(session: Session):
             versions = list(
@@ -1449,7 +1462,7 @@ class TestV2ToV3MigrationAndTriggerRefresh:
             return versions, r10, r11, r12
 
         versions, r10, r11, r12 = run_read_tx(engine, _inspect)
-        assert versions == [1, 2, 3]
+        assert versions == [1, 2, 3, 4, 5, 6, CURRENT_SCHEMA_VERSION]
         # Pending legacy odd-salt challenge was superseded safely with salt/hash intact.
         assert r10 is not None
         assert r10.status == "superseded"
@@ -1625,7 +1638,7 @@ class TestV2ToV3MigrationAndTriggerRefresh:
         assert row_status == "pending"
 
         monkeypatch.undo()
-        assert init_db(engine) == 3
+        assert init_db(engine) == CURRENT_SCHEMA_VERSION
         versions_ok, row_status_ok = run_read_tx(engine, _inspect)
-        assert versions_ok == [1, 2, 3]
+        assert versions_ok == [1, 2, 3, 4, 5, 6, CURRENT_SCHEMA_VERSION]
         assert row_status_ok == "superseded"

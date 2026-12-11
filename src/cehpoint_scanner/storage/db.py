@@ -18,7 +18,9 @@ from sqlalchemy.orm import Session
 
 from cehpoint_scanner.checks import CheckCatalogSpec, REGISTERED_CHECK_SPECS
 from cehpoint_scanner.storage.models import (
+    NOTIFICATION_TRIGGER_NAMES,
     OWNERSHIP_CHALLENGE_TRIGGER_NAMES,
+    SCAN_SCHEDULE_TRIGGER_NAMES,
     Base,
     CheckCatalogRecord,
     OwnershipChallengeRecord,
@@ -26,7 +28,7 @@ from cehpoint_scanner.storage.models import (
     SchemaMigrationRecord,
 )
 
-CURRENT_SCHEMA_VERSION = 3
+CURRENT_SCHEMA_VERSION = 7
 _VALID_LEGACY_SALT_RE = re.compile(r"^(?:[0-9a-f]{2}){16,32}$")
 
 _T = TypeVar("_T")
@@ -207,6 +209,54 @@ def init_db(
 
     def _migrate(session: Session) -> int:
         conn = session.connection()
+        has_migrations_table = bool(
+            conn.exec_driver_sql(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'"
+            ).scalar()
+        )
+        pre_versions = (
+            list(session.scalars(select(SchemaMigrationRecord.version)).all())
+            if has_migrations_table
+            else []
+        )
+        pre_max_version = max(pre_versions, default=0)
+
+        if pre_max_version in (5, 6):
+            notif_cols = {
+                row[1]
+                for row in conn.exec_driver_sql("PRAGMA table_info(notifications)").all()
+            }
+            if notif_cols:
+                if "lease_token" not in notif_cols:
+                    conn.exec_driver_sql(
+                        "ALTER TABLE notifications ADD COLUMN lease_token VARCHAR(64)"
+                    )
+                if "lease_expires_at" not in notif_cols:
+                    conn.exec_driver_sql(
+                        "ALTER TABLE notifications ADD COLUMN lease_expires_at VARCHAR(27)"
+                    )
+                conn.exec_driver_sql(
+                    "CREATE INDEX IF NOT EXISTS ix_notifications_pending_lease "
+                    "ON notifications (status, next_attempt_at, lease_expires_at)"
+                )
+            sched_cols = {
+                row[1]
+                for row in conn.exec_driver_sql("PRAGMA table_info(scan_schedules)").all()
+            }
+            if sched_cols:
+                if "lease_token" not in sched_cols:
+                    conn.exec_driver_sql(
+                        "ALTER TABLE scan_schedules ADD COLUMN lease_token VARCHAR(64)"
+                    )
+                if "lease_expires_at" not in sched_cols:
+                    conn.exec_driver_sql(
+                        "ALTER TABLE scan_schedules ADD COLUMN lease_expires_at VARCHAR(27)"
+                    )
+                conn.exec_driver_sql(
+                    "CREATE INDEX IF NOT EXISTS ix_scan_schedules_due_claim "
+                    "ON scan_schedules (enabled, next_run_at, lease_expires_at)"
+                )
+
         Base.metadata.create_all(bind=conn)
 
         existing_versions = session.scalars(select(SchemaMigrationRecord.version)).all()
@@ -216,8 +266,16 @@ def init_db(
         if max_version == 2:
             _handle_legacy_v2_ownership_challenges(session, now=migration_now)
 
-        if 0 < max_version < CURRENT_SCHEMA_VERSION:
+        if 0 < max_version < 3:
             for trigger_name in OWNERSHIP_CHALLENGE_TRIGGER_NAMES:
+                conn.exec_driver_sql(f"DROP TRIGGER IF EXISTS {trigger_name}")
+
+        if 0 < max_version < 6:
+            for trigger_name in NOTIFICATION_TRIGGER_NAMES:
+                conn.exec_driver_sql(f"DROP TRIGGER IF EXISTS {trigger_name}")
+
+        if 0 < max_version < 7:
+            for trigger_name in SCAN_SCHEDULE_TRIGGER_NAMES:
                 conn.exec_driver_sql(f"DROP TRIGGER IF EXISTS {trigger_name}")
 
         for trigger_sql in SQLITE_SCHEMA_TRIGGERS:
@@ -244,44 +302,37 @@ def init_db(
                     description=(
                         "Initial sites, scans, check_results, finding_records, "
                         "finding_observations, finding_lifecycle_events, check_catalog, "
-                        "and ownership_challenges v3 schema with SQLite integrity triggers."
+                        "ownership_challenges, scan_batches, scan_batch_items, "
+                        "scan_schedules, regression_events, and notifications v7 schema "
+                        "with SQLite integrity triggers."
                     ),
                     applied_at=migration_now,
                 )
             )
             return CURRENT_SCHEMA_VERSION
 
-        if max_version == 1:
-            session.add(
-                SchemaMigrationRecord(
-                    version=2,
-                    description="Add ownership_challenges table and SQLite integrity triggers for FR-02.",
-                    applied_at=migration_now,
+        migration_notes = {
+            2: "Add ownership_challenges table and SQLite integrity triggers for FR-02.",
+            3: (
+                "Migrate v2 ownership_challenges records and refresh SQLite triggers "
+                "for even-length salts and resolved attempt integrity."
+                if max_version == 2
+                else "Refresh ownership_challenges SQLite triggers for even-length salts and resolved attempt integrity."
+            ),
+            4: "Add scan_batches and scan_batch_items tables and triggers for Group 6B-1.",
+            5: "Add scan_schedules, regression_events, and notifications tables and triggers for Group 6B-3.",
+            6: "Add notification lease_token and lease_expires_at claiming safeguards for Group 6B-3.",
+            7: "Add scan_schedule lease_token and lease_expires_at durable crash recovery for Group 6B-3.",
+        }
+        if 1 <= max_version < CURRENT_SCHEMA_VERSION:
+            for ver in range(max_version + 1, CURRENT_SCHEMA_VERSION + 1):
+                session.add(
+                    SchemaMigrationRecord(
+                        version=ver,
+                        description=migration_notes[ver],
+                        applied_at=migration_now,
+                    )
                 )
-            )
-            session.add(
-                SchemaMigrationRecord(
-                    version=CURRENT_SCHEMA_VERSION,
-                    description=(
-                        "Refresh ownership_challenges SQLite triggers for even-length salts "
-                        "and resolved attempt integrity."
-                    ),
-                    applied_at=migration_now,
-                )
-            )
-            return CURRENT_SCHEMA_VERSION
-
-        if max_version == 2:
-            session.add(
-                SchemaMigrationRecord(
-                    version=CURRENT_SCHEMA_VERSION,
-                    description=(
-                        "Migrate v2 ownership_challenges records and refresh SQLite triggers "
-                        "for even-length salts and resolved attempt integrity."
-                    ),
-                    applied_at=migration_now,
-                )
-            )
             return CURRENT_SCHEMA_VERSION
 
         return max_version

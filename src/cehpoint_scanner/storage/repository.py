@@ -1288,12 +1288,11 @@ class OwnershipChallengeRepository:
                 for raw_candidate in candidate_tokens:
                     if not isinstance(raw_candidate, str):
                         continue
-                    stripped = raw_candidate.strip()
-                    if not _CHALLENGE_RAW_TOKEN_RE.fullmatch(stripped):
+                    if not _CHALLENGE_RAW_TOKEN_RE.fullmatch(raw_candidate):
                         continue
                     candidate_hash = compute_ownership_token_hash(
                         token_salt=challenge.token_salt,
-                        raw_token=stripped,
+                        raw_token=raw_candidate,
                     )
                     if hmac.compare_digest(candidate_hash, challenge.token_hash):
                         matched = True

@@ -92,6 +92,52 @@ OWNERSHIP_CHALLENGE_TRIGGER_NAMES: tuple[str, ...] = (
     "trg_ownership_challenges_no_delete",
 )
 TRIGGER_SOURCES: tuple[str, ...] = ("manual", "cli", "batch", "scheduled")
+BATCH_STATUSES: tuple[str, ...] = ("queued", "running", "completed", "partial", "failed")
+TERMINAL_BATCH_STATUSES: frozenset[str] = frozenset({"completed", "partial", "failed"})
+BATCH_ITEM_STATUSES: tuple[str, ...] = (
+    "queued",
+    "running",
+    "completed",
+    "partial",
+    "failed",
+    "aborted",
+    "blocked",
+)
+TERMINAL_BATCH_ITEM_STATUSES: frozenset[str] = frozenset(
+    {"completed", "partial", "failed", "aborted", "blocked"}
+)
+BATCH_TRIGGER_SOURCES: tuple[str, ...] = ("manual", "cli", "scheduled")
+MAX_BATCH_WORKERS = 4
+SCHEDULE_RUN_STATUSES: tuple[str, ...] = (
+    "never",
+    "completed",
+    "partial",
+    "failed",
+    "blocked",
+)
+SCHEDULE_MIN_INTERVAL_HOURS = 1
+SCHEDULE_DEFAULT_INTERVAL_HOURS = 24
+SCHEDULE_MAX_INTERVAL_HOURS = 168
+REGRESSION_EVENT_TYPES: tuple[str, ...] = ("reappeared", "new_finding")
+NOTIFICATION_CHANNELS: tuple[str, ...] = ("smtp",)
+NOTIFICATION_STATUSES: tuple[str, ...] = ("pending", "sent", "failed")
+TERMINAL_NOTIFICATION_STATUSES: frozenset[str] = frozenset({"sent", "failed"})
+MAX_NOTIFICATION_ATTEMPTS = 10
+DEFAULT_NOTIFICATION_LEASE_SECONDS = 120.0
+MIN_NOTIFICATION_LEASE_SECONDS = 1.0
+MAX_NOTIFICATION_LEASE_SECONDS = 900.0
+NOTIFICATION_TRIGGER_NAMES: tuple[str, ...] = (
+    "trg_notifications_insert_guard",
+    "trg_notifications_state_machine",
+    "trg_notifications_no_delete",
+)
+DEFAULT_SCHEDULE_LEASE_SECONDS = 300.0
+MIN_SCHEDULE_LEASE_SECONDS = 1.0
+MAX_SCHEDULE_LEASE_SECONDS = 3600.0
+SCAN_SCHEDULE_TRIGGER_NAMES: tuple[str, ...] = (
+    "trg_scan_schedules_insert_guard",
+    "trg_scan_schedules_update_guard",
+)
 
 
 def _utc_ts_check_sql(column: str, *, nullable: bool = False) -> str:
@@ -788,6 +834,457 @@ class OwnershipChallengeRecord(Base):
     consumed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
 
 
+class ScanBatchRecord(Base):
+    """Parent batch operation tracking multi-site scan progress and bounded concurrency."""
+
+    __tablename__ = "scan_batches"
+    __table_args__ = (
+        CheckConstraint(
+            f"trigger_source IN {BATCH_TRIGGER_SOURCES!r}",
+            name="ck_scan_batches_trigger_source",
+        ),
+        CheckConstraint("length(profile) BETWEEN 1 AND 32", name="ck_scan_batches_profile_len"),
+        CheckConstraint(
+            f"status IN {BATCH_STATUSES!r}",
+            name="ck_scan_batches_status",
+        ),
+        CheckConstraint(
+            "json_valid(requested_checks_json) = 1 AND json_type(requested_checks_json) = 'array' "
+            "AND json_array_length(requested_checks_json) >= 1",
+            name="ck_scan_batches_requested_checks_json",
+        ),
+        CheckConstraint(
+            f"typeof(max_workers) = 'integer' AND max_workers BETWEEN 1 AND {MAX_BATCH_WORKERS}",
+            name="ck_scan_batches_max_workers",
+        ),
+        CheckConstraint(
+            "typeof(total_sites_count) = 'integer' AND total_sites_count >= 1",
+            name="ck_scan_batches_total_sites",
+        ),
+        CheckConstraint(
+            "typeof(completed_sites_count) = 'integer' AND completed_sites_count >= 0 "
+            "AND completed_sites_count <= total_sites_count",
+            name="ck_scan_batches_completed_sites",
+        ),
+        CheckConstraint(
+            "typeof(partial_sites_count) = 'integer' AND partial_sites_count >= 0 "
+            "AND partial_sites_count <= total_sites_count",
+            name="ck_scan_batches_partial_sites",
+        ),
+        CheckConstraint(
+            "typeof(failed_sites_count) = 'integer' AND failed_sites_count >= 0 "
+            "AND failed_sites_count <= total_sites_count",
+            name="ck_scan_batches_failed_sites",
+        ),
+        CheckConstraint(
+            "typeof(blocked_sites_count) = 'integer' AND blocked_sites_count >= 0 "
+            "AND blocked_sites_count <= total_sites_count",
+            name="ck_scan_batches_blocked_sites",
+        ),
+        CheckConstraint(
+            "(completed_sites_count + partial_sites_count + failed_sites_count + blocked_sites_count) "
+            "<= total_sites_count",
+            name="ck_scan_batches_sum_counts",
+        ),
+        CheckConstraint(_utc_ts_check_sql("created_at"), name="ck_scan_batches_created_at_utc"),
+        CheckConstraint(
+            _utc_ts_check_sql("started_at", nullable=True),
+            name="ck_scan_batches_started_at_utc",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("finished_at", nullable=True),
+            name="ck_scan_batches_finished_at_utc",
+        ),
+        CheckConstraint(
+            "(started_at IS NULL OR started_at >= created_at)",
+            name="ck_scan_batches_started_order",
+        ),
+        CheckConstraint(
+            "(finished_at IS NULL OR (started_at IS NOT NULL AND finished_at >= started_at))",
+            name="ck_scan_batches_finished_order",
+        ),
+        CheckConstraint(
+            "(status = 'queued' AND started_at IS NULL AND finished_at IS NULL) "
+            "OR (status = 'running' AND started_at IS NOT NULL AND finished_at IS NULL) "
+            "OR (status IN ('completed', 'partial', 'failed') "
+            "AND started_at IS NOT NULL AND finished_at IS NOT NULL "
+            "AND (completed_sites_count + partial_sites_count + failed_sites_count + blocked_sites_count) = total_sites_count)",
+            name="ck_scan_batches_lifecycle_timestamps",
+        ),
+        Index("ix_scan_batches_created_id", "created_at", "id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    trigger_source: Mapped[str] = mapped_column(String(16), nullable=False)
+    profile: Mapped[str] = mapped_column(String(32), nullable=False, default="basic")
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued")
+    requested_checks_json: Mapped[str] = mapped_column(Text, nullable=False)
+    max_workers: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    total_sites_count: Mapped[int] = mapped_column(Integer, nullable=False)
+    completed_sites_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    partial_sites_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    failed_sites_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    blocked_sites_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class ScanBatchItemRecord(Base):
+    """Per-site outcome tracking record linked to a parent scan batch."""
+
+    __tablename__ = "scan_batch_items"
+    __table_args__ = (
+        UniqueConstraint("batch_id", "site_id", name="uq_scan_batch_items_batch_site"),
+        UniqueConstraint("batch_id", "position", name="uq_scan_batch_items_batch_pos"),
+        CheckConstraint("typeof(site_id) = 'integer' AND site_id >= 1", name="ck_batch_items_site_id"),
+        CheckConstraint("typeof(position) = 'integer' AND position >= 0", name="ck_batch_items_pos"),
+        CheckConstraint(
+            f"status IN {BATCH_ITEM_STATUSES!r}",
+            name="ck_batch_items_status",
+        ),
+        CheckConstraint(
+            "(error_code IS NULL OR length(error_code) BETWEEN 1 AND 64)",
+            name="ck_batch_items_error_code_len",
+        ),
+        CheckConstraint(
+            "(error_message IS NULL OR length(error_message) BETWEEN 1 AND 512)",
+            name="ck_batch_items_error_msg_len",
+        ),
+        CheckConstraint(
+            "(status != 'blocked' OR error_code IS NOT NULL)",
+            name="ck_batch_items_blocked_error_code",
+        ),
+        CheckConstraint(
+            "(status NOT IN ('completed', 'partial', 'aborted') OR scan_id IS NOT NULL)",
+            name="ck_batch_items_scan_id_required",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("started_at", nullable=True),
+            name="ck_batch_items_started_at_utc",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("finished_at", nullable=True),
+            name="ck_batch_items_finished_at_utc",
+        ),
+        CheckConstraint(
+            "(finished_at IS NULL OR (started_at IS NOT NULL AND finished_at >= started_at))",
+            name="ck_batch_items_finished_order",
+        ),
+        CheckConstraint(
+            "(status = 'queued' AND started_at IS NULL AND finished_at IS NULL AND scan_id IS NULL) "
+            "OR (status = 'running' AND started_at IS NOT NULL AND finished_at IS NULL) "
+            "OR (status IN ('completed', 'partial', 'failed', 'aborted', 'blocked') "
+            "AND started_at IS NOT NULL AND finished_at IS NOT NULL)",
+            name="ck_batch_items_lifecycle_timestamps",
+        ),
+        Index(
+            "ux_scan_batch_items_scan_id",
+            "scan_id",
+            unique=True,
+            sqlite_where=text("scan_id IS NOT NULL"),
+        ),
+        Index("ix_scan_batch_items_batch_pos", "batch_id", "position"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    batch_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("scan_batches.id", ondelete="RESTRICT"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(Integer, nullable=False)
+    site_id: Mapped[int] = mapped_column(Integer, nullable=False)
+    scan_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("scans.id", ondelete="RESTRICT"), nullable=True
+    )
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="queued")
+    error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    error_message: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+
+
+class ScanScheduleRecord(Base):
+    """Persisted daily UTC scan schedule configuration per registered site."""
+
+    __tablename__ = "scan_schedules"
+    __table_args__ = (
+        UniqueConstraint("site_id", name="uq_scan_schedules_site_id"),
+        CheckConstraint("profile IN ('basic')", name="ck_scan_schedules_profile"),
+        CheckConstraint(
+            f"schedule_hour_utc BETWEEN 0 AND 23",
+            name="ck_scan_schedules_hour_utc",
+        ),
+        CheckConstraint(
+            f"schedule_minute_utc BETWEEN 0 AND 59",
+            name="ck_scan_schedules_minute_utc",
+        ),
+        CheckConstraint(
+            f"interval_hours BETWEEN {SCHEDULE_MIN_INTERVAL_HOURS} AND {SCHEDULE_MAX_INTERVAL_HOURS}",
+            name="ck_scan_schedules_interval_hours",
+        ),
+        CheckConstraint(
+            f"alert_min_severity IN {SEVERITY_VALUES!r}",
+            name="ck_scan_schedules_alert_min_severity",
+        ),
+        CheckConstraint(
+            f"last_run_status IN {SCHEDULE_RUN_STATUSES!r}",
+            name="ck_scan_schedules_last_run_status",
+        ),
+        CheckConstraint(
+            "(last_error_code IS NULL OR length(last_error_code) BETWEEN 1 AND 64)",
+            name="ck_scan_schedules_error_code_len",
+        ),
+        CheckConstraint(
+            "(last_error_message IS NULL OR length(last_error_message) BETWEEN 1 AND 500)",
+            name="ck_scan_schedules_error_msg_len",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("next_run_at"),
+            name="ck_scan_schedules_next_run_at_utc",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("last_run_at", nullable=True),
+            name="ck_scan_schedules_last_run_at_utc",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("created_at"),
+            name="ck_scan_schedules_created_at_utc",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("updated_at"),
+            name="ck_scan_schedules_updated_at_utc",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("lease_expires_at", nullable=True),
+            name="ck_scan_schedules_lease_expires_utc",
+        ),
+        CheckConstraint(
+            "(lease_token IS NULL AND lease_expires_at IS NULL) "
+            "OR (lease_token IS NOT NULL AND length(lease_token) BETWEEN 16 AND 64 "
+            "AND lease_expires_at IS NOT NULL)",
+            name="ck_scan_schedules_lease_pair",
+        ),
+        Index("ix_scan_schedules_enabled_next_run", "enabled", "next_run_at"),
+        Index(
+            "ix_scan_schedules_due_claim",
+            "enabled",
+            "next_run_at",
+            "lease_expires_at",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    site_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("sites.id", ondelete="RESTRICT"), nullable=False
+    )
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    profile: Mapped[str] = mapped_column(String(32), nullable=False, default="basic")
+    requested_checks_json: Mapped[str] = mapped_column(Text, nullable=False)
+    schedule_hour_utc: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    schedule_minute_utc: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    interval_hours: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=SCHEDULE_DEFAULT_INTERVAL_HOURS
+    )
+    alert_min_severity: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="medium"
+    )
+    notify_on_reappeared: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True
+    )
+    next_run_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    last_run_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_scan_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("scans.id", ondelete="SET NULL"), nullable=True
+    )
+    last_run_status: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="never"
+    )
+    last_error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    lease_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+
+class NotificationRecord(Base):
+    """Bounded, deduplicated notification outbox record for regression alerts."""
+
+    __tablename__ = "notifications"
+    __table_args__ = (
+        UniqueConstraint("dedup_key", name="uq_notifications_dedup_key"),
+        CheckConstraint("length(dedup_key) BETWEEN 1 AND 255", name="ck_notifications_dedup_len"),
+        CheckConstraint(
+            "reporting_day_utc GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'",
+            name="ck_notifications_reporting_day",
+        ),
+        CheckConstraint(
+            f"channel IN ({', '.join(repr(c) for c in NOTIFICATION_CHANNELS)})",
+            name="ck_notifications_channel",
+        ),
+        CheckConstraint("length(recipient) BETWEEN 1 AND 255", name="ck_notifications_recipient_len"),
+        CheckConstraint("length(subject) BETWEEN 1 AND 200", name="ck_notifications_subject_len"),
+        CheckConstraint("length(body_text) BETWEEN 1 AND 4000", name="ck_notifications_body_len"),
+        CheckConstraint(
+            f"status IN {NOTIFICATION_STATUSES!r}",
+            name="ck_notifications_status",
+        ),
+        CheckConstraint(
+            f"max_attempts BETWEEN 1 AND {MAX_NOTIFICATION_ATTEMPTS}",
+            name="ck_notifications_max_attempts",
+        ),
+        CheckConstraint(
+            "attempt_count >= 0 AND attempt_count <= max_attempts",
+            name="ck_notifications_attempt_count",
+        ),
+        CheckConstraint(
+            "(last_error_code IS NULL OR length(last_error_code) BETWEEN 1 AND 64)",
+            name="ck_notifications_error_code_len",
+        ),
+        CheckConstraint(
+            "(last_error_message IS NULL OR length(last_error_message) BETWEEN 1 AND 500)",
+            name="ck_notifications_error_msg_len",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("next_attempt_at", nullable=True),
+            name="ck_notifications_next_attempt_utc",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("sent_at", nullable=True),
+            name="ck_notifications_sent_at_utc",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("created_at"),
+            name="ck_notifications_created_at_utc",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("updated_at"),
+            name="ck_notifications_updated_at_utc",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("lease_expires_at", nullable=True),
+            name="ck_notifications_lease_expires_utc",
+        ),
+        CheckConstraint(
+            "(lease_token IS NULL AND lease_expires_at IS NULL) "
+            "OR (lease_token IS NOT NULL AND length(lease_token) BETWEEN 16 AND 64 "
+            "AND lease_expires_at IS NOT NULL)",
+            name="ck_notifications_lease_pair",
+        ),
+        CheckConstraint(
+            "(status = 'pending' AND sent_at IS NULL) "
+            "OR (status = 'sent' AND sent_at IS NOT NULL AND next_attempt_at IS NULL "
+            "AND lease_token IS NULL AND lease_expires_at IS NULL) "
+            "OR (status = 'failed' AND sent_at IS NULL AND next_attempt_at IS NULL "
+            "AND last_error_code IS NOT NULL AND lease_token IS NULL AND lease_expires_at IS NULL)",
+            name="ck_notifications_state_timestamps",
+        ),
+        Index("ix_notifications_status_next_attempt", "status", "next_attempt_at"),
+        Index(
+            "ix_notifications_pending_lease",
+            "status",
+            "next_attempt_at",
+            "lease_expires_at",
+        ),
+        Index("ix_notifications_site_created", "site_id", "created_at"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dedup_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    reporting_day_utc: Mapped[str] = mapped_column(String(10), nullable=False)
+    site_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("sites.id", ondelete="RESTRICT"), nullable=False
+    )
+    scan_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("scans.id", ondelete="RESTRICT"), nullable=False
+    )
+    channel: Mapped[str] = mapped_column(String(32), nullable=False, default="smtp")
+    recipient: Mapped[str] = mapped_column(String(255), nullable=False)
+    subject: Mapped[str] = mapped_column(String(200), nullable=False)
+    body_text: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="pending")
+    attempt_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=3)
+    next_attempt_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    lease_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    sent_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    last_error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_error_message: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    lease_token: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+
+class RegressionEventRecord(Base):
+    """Immutable audit record of detected regressions and notable lifecycle alerts."""
+
+    __tablename__ = "regression_events"
+    __table_args__ = (
+        UniqueConstraint("lifecycle_event_id", name="uq_regression_events_lifecycle_event"),
+        CheckConstraint(
+            f"event_type IN {REGRESSION_EVENT_TYPES!r}",
+            name="ck_regression_events_type",
+        ),
+        CheckConstraint(
+            f"severity IN {SEVERITY_VALUES!r}",
+            name="ck_regression_events_severity",
+        ),
+        CheckConstraint("length(title) BETWEEN 1 AND 200", name="ck_regression_events_title_len"),
+        CheckConstraint(
+            "length(affected_resource) BETWEEN 1 AND 500",
+            name="ck_regression_events_resource_len",
+        ),
+        CheckConstraint(
+            "reporting_day_utc GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'",
+            name="ck_regression_events_reporting_day",
+        ),
+        CheckConstraint(
+            "length(dedup_key) BETWEEN 1 AND 255",
+            name="ck_regression_events_dedup_len",
+        ),
+        CheckConstraint(
+            _utc_ts_check_sql("created_at"),
+            name="ck_regression_events_created_at_utc",
+        ),
+        Index("ix_regression_events_site_created", "site_id", "created_at"),
+        Index("ix_regression_events_scan_id", "scan_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    site_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("sites.id", ondelete="RESTRICT"), nullable=False
+    )
+    scan_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("scans.id", ondelete="RESTRICT"), nullable=False
+    )
+    schedule_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("scan_schedules.id", ondelete="SET NULL"), nullable=True
+    )
+    finding_record_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("finding_records.id", ondelete="RESTRICT"), nullable=False
+    )
+    lifecycle_event_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("finding_lifecycle_events.id", ondelete="RESTRICT"), nullable=False
+    )
+    notification_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("notifications.id", ondelete="RESTRICT"), nullable=False
+    )
+    check_id: Mapped[str] = mapped_column(
+        String(64), ForeignKey("check_catalog.check_id", ondelete="RESTRICT"), nullable=False
+    )
+    fingerprint_key: Mapped[str] = mapped_column(String(128), nullable=False)
+    event_type: Mapped[str] = mapped_column(String(32), nullable=False)
+    severity: Mapped[str] = mapped_column(String(16), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    affected_resource: Mapped[str] = mapped_column(String(500), nullable=False)
+    reporting_day_utc: Mapped[str] = mapped_column(String(10), nullable=False)
+    dedup_key: Mapped[str] = mapped_column(String(255), nullable=False)
+    dedup_suppressed: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), nullable=False)
+
+
 SQLITE_SCHEMA_TRIGGERS: tuple[str, ...] = (
     # 1. check_catalog immutability (ID cannot mutate via UPDATE; rows cannot be deleted).
     """
@@ -1171,6 +1668,306 @@ SQLITE_SCHEMA_TRIGGERS: tuple[str, ...] = (
     BEFORE DELETE ON ownership_challenges
     FOR EACH ROW BEGIN
         SELECT RAISE(ABORT, 'ownership_challenges cannot be deleted');
+    END;
+    """,
+    # 8. scan_batches & scan_batch_items state-machine and append/no-delete integrity triggers.
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_scan_batches_insert_guard
+    BEFORE INSERT ON scan_batches
+    FOR EACH ROW BEGIN
+        SELECT CASE
+            WHEN NEW.status IS NOT 'queued'
+              OR NEW.completed_sites_count != 0
+              OR NEW.partial_sites_count != 0
+              OR NEW.failed_sites_count != 0
+              OR NEW.blocked_sites_count != 0
+              OR NEW.started_at IS NOT NULL
+              OR NEW.finished_at IS NOT NULL
+              THEN RAISE(ABORT, 'new scan_batches must start queued with zero counters')
+            WHEN (
+                SELECT COUNT(*)
+                FROM json_each(NEW.requested_checks_json) req
+                WHERE req.type = 'text' AND length(req.value) BETWEEN 1 AND 64
+            ) != json_array_length(NEW.requested_checks_json)
+              OR (
+                SELECT COUNT(DISTINCT value) FROM json_each(NEW.requested_checks_json)
+            ) != json_array_length(NEW.requested_checks_json)
+              THEN RAISE(ABORT, 'scan_batches requested_checks_json must contain unique check_id strings')
+            WHEN EXISTS (
+                SELECT 1
+                FROM json_each(NEW.requested_checks_json) req
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM check_catalog cc
+                    WHERE cc.check_id = req.value AND cc.is_active = 1
+                )
+            )
+              THEN RAISE(ABORT, 'scan_batches requested_checks_json contains unknown or inactive check_id')
+        END;
+    END;
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_scan_batches_state_machine
+    BEFORE UPDATE ON scan_batches
+    FOR EACH ROW BEGIN
+        SELECT CASE
+            WHEN NEW.id IS NOT OLD.id
+              OR NEW.trigger_source IS NOT OLD.trigger_source
+              OR NEW.profile IS NOT OLD.profile
+              OR NEW.requested_checks_json IS NOT OLD.requested_checks_json
+              OR NEW.max_workers IS NOT OLD.max_workers
+              OR NEW.total_sites_count IS NOT OLD.total_sites_count
+              OR NEW.created_at IS NOT OLD.created_at
+              THEN RAISE(ABORT, 'scan_batch immutable fields cannot change')
+            WHEN OLD.started_at IS NOT NULL AND NEW.started_at IS NOT OLD.started_at
+              THEN RAISE(ABORT, 'scan_batch started_at is immutable once set')
+            WHEN OLD.status IN ('completed', 'partial', 'failed')
+              THEN RAISE(ABORT, 'terminal scan_batch row is immutable')
+            WHEN NEW.status IS OLD.status
+              THEN RAISE(ABORT, 'same-state scan_batch updates are disallowed')
+            WHEN OLD.status IS 'queued' AND NEW.status IS NOT 'running'
+              THEN RAISE(ABORT, 'queued scan_batch can only transition to running')
+            WHEN OLD.status IS 'running' AND NEW.status NOT IN ('completed', 'partial', 'failed')
+              THEN RAISE(ABORT, 'running scan_batch can only transition to terminal state')
+            WHEN NEW.status IN ('completed', 'partial', 'failed') AND (
+                NEW.completed_sites_count != (
+                    SELECT COUNT(*) FROM scan_batch_items
+                    WHERE batch_id = NEW.id AND status = 'completed'
+                )
+                OR NEW.partial_sites_count != (
+                    SELECT COUNT(*) FROM scan_batch_items
+                    WHERE batch_id = NEW.id AND status = 'partial'
+                )
+                OR NEW.failed_sites_count != (
+                    SELECT COUNT(*) FROM scan_batch_items
+                    WHERE batch_id = NEW.id AND status IN ('failed', 'aborted')
+                )
+                OR NEW.blocked_sites_count != (
+                    SELECT COUNT(*) FROM scan_batch_items
+                    WHERE batch_id = NEW.id AND status = 'blocked'
+                )
+            )
+              THEN RAISE(ABORT, 'scan_batch terminal counters do not match scan_batch_items')
+        END;
+    END;
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_scan_batches_no_delete
+    BEFORE DELETE ON scan_batches
+    FOR EACH ROW BEGIN
+        SELECT RAISE(ABORT, 'scan_batches cannot be deleted');
+    END;
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_scan_batch_items_insert_guard
+    BEFORE INSERT ON scan_batch_items
+    FOR EACH ROW BEGIN
+        SELECT CASE
+            WHEN NEW.status IS NOT 'queued'
+              OR NEW.scan_id IS NOT NULL
+              OR NEW.started_at IS NOT NULL
+              OR NEW.finished_at IS NOT NULL
+              THEN RAISE(ABORT, 'new scan_batch_items must start queued without scan or timestamps')
+        END;
+    END;
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_scan_batch_items_state_machine
+    BEFORE UPDATE ON scan_batch_items
+    FOR EACH ROW BEGIN
+        SELECT CASE
+            WHEN NEW.id IS NOT OLD.id
+              OR NEW.batch_id IS NOT OLD.batch_id
+              OR NEW.position IS NOT OLD.position
+              OR NEW.site_id IS NOT OLD.site_id
+              THEN RAISE(ABORT, 'scan_batch_item identity fields cannot change')
+            WHEN OLD.started_at IS NOT NULL AND NEW.started_at IS NOT OLD.started_at
+              THEN RAISE(ABORT, 'scan_batch_item started_at is immutable once set')
+            WHEN OLD.status IN ('completed', 'partial', 'failed', 'aborted', 'blocked')
+              THEN RAISE(ABORT, 'terminal scan_batch_item row is immutable')
+            WHEN NEW.status IS OLD.status
+              THEN RAISE(ABORT, 'same-state scan_batch_item updates are disallowed')
+            WHEN OLD.status IS 'queued' AND NEW.status IS NOT 'running'
+              THEN RAISE(ABORT, 'queued scan_batch_item can only transition to running')
+            WHEN OLD.status IS 'running' AND NEW.status NOT IN ('completed', 'partial', 'failed', 'aborted', 'blocked')
+              THEN RAISE(ABORT, 'running scan_batch_item can only transition to terminal status')
+            WHEN NEW.scan_id IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM scans s WHERE s.id = NEW.scan_id AND s.site_id = NEW.site_id
+            )
+              THEN RAISE(ABORT, 'scan_batch_item scan_id must belong to matching site_id')
+        END;
+    END;
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_scan_batch_items_no_delete
+    BEFORE DELETE ON scan_batch_items
+    FOR EACH ROW BEGIN
+        SELECT RAISE(ABORT, 'scan_batch_items cannot be deleted');
+    END;
+    """,
+    f"""
+    CREATE TRIGGER IF NOT EXISTS trg_scan_schedules_insert_guard
+    BEFORE INSERT ON scan_schedules
+    FOR EACH ROW BEGIN
+        SELECT CASE
+            WHEN json_valid(NEW.requested_checks_json) != 1
+              OR json_type(NEW.requested_checks_json) != 'array'
+              OR json_array_length(NEW.requested_checks_json) < 1
+              THEN RAISE(ABORT, 'scan_schedules requested_checks_json must be a non-empty JSON array')
+            WHEN EXISTS (
+                SELECT 1 FROM json_each(NEW.requested_checks_json) req
+                WHERE req.type != 'text'
+            )
+              OR (
+                SELECT COUNT(DISTINCT value) FROM json_each(NEW.requested_checks_json)
+            ) != json_array_length(NEW.requested_checks_json)
+              THEN RAISE(ABORT, 'scan_schedules requested_checks_json must contain unique check_id strings')
+            WHEN EXISTS (
+                SELECT 1
+                FROM json_each(NEW.requested_checks_json) req
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM check_catalog cc
+                    WHERE cc.check_id = req.value AND cc.is_active = 1
+                )
+            )
+              THEN RAISE(ABORT, 'scan_schedules requested_checks_json contains unknown or inactive check_id')
+            WHEN NEW.last_scan_id IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM scans s WHERE s.id = NEW.last_scan_id AND s.site_id = NEW.site_id
+            )
+              THEN RAISE(ABORT, 'scan_schedules last_scan_id must belong to matching site_id')
+            WHEN NEW.lease_token IS NOT NULL OR NEW.lease_expires_at IS NOT NULL
+              THEN RAISE(ABORT, 'new scan_schedule must start without an active lease')
+        END;
+    END;
+    """,
+    f"""
+    CREATE TRIGGER IF NOT EXISTS trg_scan_schedules_update_guard
+    BEFORE UPDATE ON scan_schedules
+    FOR EACH ROW BEGIN
+        SELECT CASE
+            WHEN NEW.id IS NOT OLD.id
+              OR NEW.site_id IS NOT OLD.site_id
+              OR NEW.created_at IS NOT OLD.created_at
+              THEN RAISE(ABORT, 'scan_schedules immutable fields cannot change')
+            WHEN json_valid(NEW.requested_checks_json) != 1
+              OR json_type(NEW.requested_checks_json) != 'array'
+              OR json_array_length(NEW.requested_checks_json) < 1
+              THEN RAISE(ABORT, 'scan_schedules requested_checks_json must be a non-empty JSON array')
+            WHEN EXISTS (
+                SELECT 1 FROM json_each(NEW.requested_checks_json) req
+                WHERE req.type != 'text'
+            )
+              OR (
+                SELECT COUNT(DISTINCT value) FROM json_each(NEW.requested_checks_json)
+            ) != json_array_length(NEW.requested_checks_json)
+              THEN RAISE(ABORT, 'scan_schedules requested_checks_json must contain unique check_id strings')
+            WHEN EXISTS (
+                SELECT 1
+                FROM json_each(NEW.requested_checks_json) req
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM check_catalog cc
+                    WHERE cc.check_id = req.value AND cc.is_active = 1
+                )
+            )
+              THEN RAISE(ABORT, 'scan_schedules requested_checks_json contains unknown or inactive check_id')
+            WHEN NEW.last_scan_id IS NOT NULL AND NOT EXISTS (
+                SELECT 1 FROM scans s WHERE s.id = NEW.last_scan_id AND s.site_id = NEW.site_id
+            )
+              THEN RAISE(ABORT, 'scan_schedules last_scan_id must belong to matching site_id')
+            WHEN (NEW.lease_token IS NULL) != (NEW.lease_expires_at IS NULL)
+              OR (NEW.lease_token IS NOT NULL AND (typeof(NEW.lease_token) != 'text' OR length(NEW.lease_token) NOT BETWEEN 16 AND 64))
+              OR NOT ({_utc_ts_check_sql("NEW.lease_expires_at", nullable=True)})
+              THEN RAISE(ABORT, 'scan_schedules lease_token and lease_expires_at must be valid and paired')
+            WHEN OLD.lease_token IS NOT NULL
+              AND NEW.lease_token IS NOT NULL
+              AND NEW.lease_token != OLD.lease_token
+              AND NEW.updated_at < OLD.lease_expires_at
+              THEN RAISE(ABORT, 'cannot acquire scan_schedule lease while active lease is unexpired')
+            WHEN NEW.lease_token IS NOT NULL
+              AND NEW.lease_token IS NOT OLD.lease_token
+              AND (NEW.enabled != 1 OR NEW.next_run_at IS NOT OLD.next_run_at)
+              THEN RAISE(ABORT, 'scan_schedule lease claim must preserve next_run_at on an enabled schedule')
+        END;
+    END;
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_notifications_insert_guard
+    BEFORE INSERT ON notifications
+    FOR EACH ROW BEGIN
+        SELECT CASE
+            WHEN NEW.status IS NOT 'pending'
+              OR NEW.attempt_count != 0
+              OR NEW.sent_at IS NOT NULL
+              OR NEW.lease_token IS NOT NULL
+              OR NEW.lease_expires_at IS NOT NULL
+              THEN RAISE(ABORT, 'new notification must start pending without lease, attempts, or sent_at')
+            WHEN NOT EXISTS (
+                SELECT 1 FROM scans s WHERE s.id = NEW.scan_id AND s.site_id = NEW.site_id
+            )
+              THEN RAISE(ABORT, 'notification scan_id must belong to matching site_id')
+        END;
+    END;
+    """,
+    f"""
+    CREATE TRIGGER IF NOT EXISTS trg_notifications_state_machine
+    BEFORE UPDATE ON notifications
+    FOR EACH ROW BEGIN
+        SELECT CASE
+            WHEN NEW.id IS NOT OLD.id
+              OR NEW.dedup_key IS NOT OLD.dedup_key
+              OR NEW.reporting_day_utc IS NOT OLD.reporting_day_utc
+              OR NEW.site_id IS NOT OLD.site_id
+              OR NEW.scan_id IS NOT OLD.scan_id
+              OR NEW.channel IS NOT OLD.channel
+              OR NEW.recipient IS NOT OLD.recipient
+              OR NEW.subject IS NOT OLD.subject
+              OR NEW.body_text IS NOT OLD.body_text
+              OR NEW.max_attempts IS NOT OLD.max_attempts
+              OR NEW.created_at IS NOT OLD.created_at
+              THEN RAISE(ABORT, 'notification immutable fields cannot change')
+            WHEN OLD.status IN ('sent', 'failed')
+              THEN RAISE(ABORT, 'terminal notification row is immutable')
+            WHEN (NEW.lease_token IS NULL) != (NEW.lease_expires_at IS NULL)
+              OR (NEW.lease_token IS NOT NULL AND (typeof(NEW.lease_token) != 'text' OR length(NEW.lease_token) NOT BETWEEN 16 AND 64))
+              OR NOT ({_utc_ts_check_sql("NEW.lease_expires_at", nullable=True)})
+              THEN RAISE(ABORT, 'notification lease_token and lease_expires_at must be valid and paired')
+            WHEN OLD.lease_token IS NOT NULL
+              AND NEW.lease_token IS NOT NULL
+              AND NEW.updated_at < OLD.lease_expires_at
+              THEN RAISE(ABORT, 'cannot acquire notification lease while active lease is unexpired')
+            WHEN NEW.status = 'pending' AND NEW.lease_token IS NOT NULL
+              AND (NEW.attempt_count != OLD.attempt_count OR NEW.next_attempt_at IS NOT OLD.next_attempt_at OR NEW.sent_at IS NOT NULL)
+              THEN RAISE(ABORT, 'notification lease claim must preserve attempt_count and next_attempt_at')
+            WHEN NEW.status = 'pending' AND NEW.lease_token IS NULL
+              AND (NEW.attempt_count != OLD.attempt_count + 1 OR NEW.attempt_count >= NEW.max_attempts OR NEW.next_attempt_at IS NULL OR NEW.last_error_code IS NULL OR NEW.sent_at IS NOT NULL)
+              THEN RAISE(ABORT, 'pending notification retry requires incremented attempt_count < max_attempts, next_attempt_at, and last_error_code')
+            WHEN NEW.status = 'sent'
+              AND (NEW.attempt_count != OLD.attempt_count + 1 OR NEW.attempt_count > NEW.max_attempts OR NEW.sent_at IS NULL OR NEW.next_attempt_at IS NOT NULL OR NEW.lease_token IS NOT NULL OR NEW.lease_expires_at IS NOT NULL)
+              THEN RAISE(ABORT, 'sent notification requires incremented attempt_count, sent_at, and cleared lease')
+            WHEN NEW.status = 'failed'
+              AND (NEW.attempt_count != OLD.attempt_count + 1 OR NEW.attempt_count > NEW.max_attempts OR NEW.sent_at IS NOT NULL OR NEW.next_attempt_at IS NOT NULL OR NEW.last_error_code IS NULL OR NEW.lease_token IS NOT NULL OR NEW.lease_expires_at IS NOT NULL)
+              THEN RAISE(ABORT, 'failed notification requires incremented attempt_count, error code, and cleared lease')
+        END;
+    END;
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_notifications_no_delete
+    BEFORE DELETE ON notifications
+    FOR EACH ROW BEGIN
+        SELECT RAISE(ABORT, 'notifications cannot be deleted');
+    END;
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_regression_events_no_update
+    BEFORE UPDATE ON regression_events
+    FOR EACH ROW BEGIN
+        SELECT RAISE(ABORT, 'regression_events cannot be updated');
+    END;
+    """,
+    """
+    CREATE TRIGGER IF NOT EXISTS trg_regression_events_no_delete
+    BEFORE DELETE ON regression_events
+    FOR EACH ROW BEGIN
+        SELECT RAISE(ABORT, 'regression_events cannot be deleted');
     END;
     """,
 )
