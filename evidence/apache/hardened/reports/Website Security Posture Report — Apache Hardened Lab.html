@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<!-- saved from url=(0040)http://127.0.0.1:8000/api/scans/5/report -->
+<html lang="en"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+  
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Website Security Posture Report — Apache Hardened Lab</title>
+  <style>
+    :root {
+      --navy: #172B4D;
+      --blue: #2563EB;
+      --teal: #0D9488;
+      --surface: #F5F7FA;
+      --border: #D8E0EB;
+      --text: #1E293B;
+      --muted: #526075;
+      --critical: #B91C1C;
+      --high: #C2410C;
+      --medium: #B45309;
+      --low: #0369A1;
+      --info: #475569;
+    }
+    @page {
+      size: A4;
+      margin: 14mm 12mm;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      color: var(--text);
+      background: #FFFFFF;
+      line-height: 1.45;
+      font-size: 13px;
+    }
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+    .no-print {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin-bottom: 18px;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    header.report-header {
+      border-bottom: 3px solid var(--navy);
+      padding-bottom: 14px;
+      margin-bottom: 18px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand-tag {
+      color: var(--blue);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+    }
+    h1 {
+      margin: 0;
+      color: var(--navy);
+      font-size: 21px;
+      line-height: 1.25;
+    }
+    h2 {
+      color: var(--navy);
+      font-size: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 5px;
+      margin: 22px 0 10px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    h3 {
+      color: var(--navy);
+      font-size: 14px;
+      margin: 16px 0 8px;
+      break-after: avoid;
+      page-break-after: avoid;
+    }
+    h4 {
+      margin: 6px 0;
+      font-size: 14px;
+      color: var(--navy);
+    }
+    .header-meta {
+      text-align: right;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 16px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+    }
+    .summary-label {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .summary-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .score-strong .summary-value {
+      color: var(--teal);
+    }
+    .score-warn .summary-value {
+      color: var(--high);
+    }
+    .score-unscored .summary-value {
+      color: var(--critical);
+    }
+    .alert {
+      border-radius: 6px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 12.5px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .alert-warning {
+      background: #FFFBEB;
+      border: 1px solid #F59E0B;
+      color: #78350F;
+    }
+    .alert-critical {
+      background: #FEF2F2;
+      border: 1px solid #EF4444;
+      color: #7F1D1D;
+    }
+    .empty-state {
+      background: #F0FDFA;
+      border: 1px solid #99F6E4;
+      color: #115E59;
+      border-radius: 6px;
+      padding: 12px 14px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 14px;
+      font-size: 12px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 7px 9px;
+      text-align: left;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+    th {
+      background: var(--surface);
+      color: var(--navy);
+      font-weight: 600;
+    }
+    tr.current-scan-row {
+      background: #EFF6FF;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      color: #FFFFFF;
+      vertical-align: middle;
+    }
+    .sev-critical { background: var(--critical); }
+    .sev-high { background: var(--high); }
+    .sev-medium { background: var(--medium); }
+    .sev-low { background: var(--low); }
+    .sev-informational { background: var(--info); }
+    .status-passed { background: var(--teal); }
+    .status-finding { background: var(--blue); }
+    .status-failed { background: var(--critical); }
+    .status-skipped { background: #64748B; }
+    .status-incomplete { background: var(--medium); }
+    .lifecycle-badge {
+      background: #E2E8F0;
+      color: var(--navy);
+    }
+    .finding-card {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .finding-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .finding-meta-row, .finding-subsection {
+      margin-top: 8px;
+      overflow-wrap: anywhere;
+    }
+    dl.evidence-list {
+      display: grid;
+      grid-template-columns: max-content 1fr;
+      gap: 4px 12px;
+      margin: 4px 0 0;
+      background: var(--surface);
+      padding: 8px 10px;
+      border-radius: 4px;
+    }
+    dl.evidence-list dt {
+      font-weight: 600;
+      color: var(--navy);
+    }
+    dl.evidence-list dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+    .snippet-block {
+      margin-top: 6px;
+      break-inside: avoid;
+      page-break-inside: avoid;
+    }
+    .snippet-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    pre {
+      margin: 0;
+      padding: 8px 10px;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 11.5px;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+    .nowrap {
+      white-space: nowrap;
+    }
+    .muted {
+      color: var(--muted);
+      font-size: 11.5px;
+    }
+    .page-break-before {
+      break-before: page;
+      page-break-before: always;
+    }
+    @media print {
+      body {
+        padding: 0;
+        print-color-adjust: exact;
+        -webkit-print-color-adjust: exact;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .finding-card, .summary-grid, .alert, .snippet-block {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="no-print">
+      Print-ready report view. Use your browser's <strong>Print</strong> or <strong>Save as PDF</strong> function to export.
+    </div>
+
+    <header class="report-header">
+      <div>
+        <div class="brand-tag">Cehpoint Website Security Posture Scanner</div>
+        <h1>Website Security Posture Report — Apache Hardened Lab</h1>
+      </div>
+      <div class="header-meta">
+        <div><strong>Generated (UTC):</strong> <span class="mono">2026-12-11 13:54:06 UTC</span></div>
+        <div><strong>Scan ID:</strong> <span class="mono">#5</span></div>
+      </div>
+    </header>
+
+    
+    
+
+    <section class="summary-grid">
+      <div class="summary-card score-strong">
+        <div class="summary-label">Posture Score</div>
+        <div class="summary-value">85/100</div>
+        <div class="muted">Good</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">Scan Status</div>
+        <div class="summary-value">Completed</div>
+        <div class="muted">Trigger: manual</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">Check Coverage</div>
+        <div class="summary-value">7 / 7</div>
+        <div class="muted">0 failed, 0 skipped</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-label">Findings Recorded</div>
+        <div class="summary-value">1</div>
+        <div class="muted">Critical: 0 | High: 1 | Medium: 0 | Low: 0 | Informational: 0</div>
+      </div>
+    </section>
+
+    <h2>Target &amp; Scan Snapshot Metadata</h2>
+    <table>
+      <tbody>
+        <tr><th>Target Website</th><td>Apache Hardened Lab</td></tr>
+        <tr><th>Target URL</th><td class="mono">http://127.0.0.1:8084/</td></tr>
+        <tr><th>Target Origin</th><td class="mono">http://127.0.0.1:8084</td></tr>
+        <tr><th>Authorization Snapshot</th><td>Local Lab Target (verified)</td></tr>
+        <tr><th>Queued / Started / Finished (UTC)</th><td class="mono">2026-12-11 13:38:45 UTC / 2026-12-11 13:38:45 UTC / 2026-12-11 13:38:45 UTC</td></tr>
+        
+      </tbody>
+    </table>
+
+    <h2>Check Coverage Breakdown</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Check Module</th>
+          <th>Execution Status</th>
+          <th>Outcome Details</th>
+          <th>Executed (UTC)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td><strong>HTTP Security Headers</strong><div class="muted mono">security_headers</div></td><td><span class="badge status-passed">Passed</span></td><td>All assessed controls passed (5 evaluated).</td><td class="mono nowrap">2026-12-11 13:38:45 UTC</td></tr><tr><td><strong>TLS Protocols and Ciphers</strong><div class="muted mono">tls</div></td><td><span class="badge status-passed">Passed</span></td><td>All assessed controls passed (2 evaluated).</td><td class="mono nowrap">2026-12-11 13:38:45 UTC</td></tr><tr><td><strong>TLS Certificate Validation and Expiry</strong><div class="muted mono">certificate</div></td><td><span class="badge status-passed">Passed</span></td><td>All assessed controls passed (1 evaluated).</td><td class="mono nowrap">2026-12-11 13:38:45 UTC</td></tr><tr><td><strong>Cookie Security Flags</strong><div class="muted mono">cookies</div></td><td><span class="badge status-passed">Passed</span></td><td>All assessed controls passed (1 evaluated).</td><td class="mono nowrap">2026-12-11 13:38:45 UTC</td></tr><tr><td><strong>HTTP-to-HTTPS Redirect Posture</strong><div class="muted mono">https_redirect</div></td><td><span class="badge status-finding">Completed (Findings Detected)</span></td><td>Completed assessment (1 controls recorded).</td><td class="mono nowrap">2026-12-11 13:38:45 UTC</td></tr><tr><td><strong>Landing-Page Mixed Content</strong><div class="muted mono">mixed_content</div></td><td><span class="badge status-passed">Passed</span></td><td>All assessed controls passed (1 evaluated).</td><td class="mono nowrap">2026-12-11 13:38:45 UTC</td></tr><tr><td><strong>Exposed Sensitive Files and Backups</strong><div class="muted mono">exposed_paths</div></td><td><span class="badge status-passed">Passed</span></td><td>All assessed controls passed (1 evaluated).</td><td class="mono nowrap">2026-12-11 13:38:45 UTC</td></tr>
+      </tbody>
+    </table>
+
+    <h2>Security Findings by Severity</h2>
+    <section class="severity-group"><h3><span class="badge sev-high">High</span> Severity (1)</h3><article class="finding-card"><div class="finding-header"><div><span class="badge sev-high">High</span> <span class="badge lifecycle-badge">Lifecycle: new</span> <span class="muted mono">HTTP-to-HTTPS Redirect Posture / https_redirect.no_https_redirect</span></div><div class="muted mono">Fingerprint: https_redirect:h</div></div><h4>HTTP endpoint does not redirect to HTTPS</h4><p>The plaintext HTTP endpoint responded without redirecting the client to HTTPS.</p><div class="finding-meta-row"><strong>Affected Location:</strong> <span class="mono">http://127.0.0.1:8084</span></div><div class="finding-meta-row muted">Classification: Configuration posture observation (separate from CVSS v4.0 vulnerability scoring)</div><div class="finding-subsection"><strong>Evidence</strong><dl class="evidence-list"><dt>blocked_scheme</dt><dd class="mono">none</dd><dt>final_origin</dt><dd class="mono">http://127.0.0.1:8084</dd><dt>final_scheme</dt><dd class="mono">http</dd><dt>hop_count</dt><dd class="mono">0</dd><dt>initial_scheme</dt><dd class="mono">http</dd><dt>status_codes</dt><dd class="mono">200</dd><dt>termination</dt><dd class="mono">no_https_redirect</dd></dl></div><div class="finding-subsection"><strong>Remediation Guidance</strong><p>Configure the HTTP (port 80) virtual host to respond with a permanent 301/308 redirect directly to the canonical https:// origin on the same host, avoiding redirect loops, downgrades, and external redirects.</p><div class="snippet-block"><div class="snippet-label">Nginx Remediation</div><pre><code>server {
+    listen 80;
+    server_name example.com;
+    return 301 https://example.com$request_uri;
+}</code></pre></div><div class="snippet-block"><div class="snippet-label">Apache Remediation</div><pre><code>&lt;VirtualHost *:80&gt;
+    ServerName example.com
+    Redirect permanent / https://example.com/
+&lt;/VirtualHost&gt;</code></pre></div></div></article></section>
+
+    <h2 class="page-break-before">Lifecycle &amp; Regression History</h2>
+    <p class="muted">
+      Lifecycle transitions in Scan #5:
+      New: 1 |
+      Persistent: 0 |
+      Resolved: 0 |
+      Reappeared (Regression): 0
+    </p>
+    <table><thead><tr><th>Check</th><th>Fingerprint Prefix</th><th>Previous State</th><th>Current State</th><th>Recorded (UTC)</th></tr></thead><tbody><tr><td>HTTP-to-HTTPS Redirect Posture</td><td class="mono">https_redirect:h</td><td>none</td><td><strong>new</strong></td><td class="mono nowrap">2026-12-11 13:38:45 UTC</td></tr></tbody></table>
+    <h3>Alertable Regression Events Detected</h3><table><thead><tr><th>Event Type</th><th>Severity</th><th>Finding</th><th>Affected Resource</th><th>Alert State</th><th>Reporting Day</th></tr></thead><tbody><tr><td><strong>new_finding</strong></td><td><span class="badge sev-high">High</span></td><td>HTTP endpoint does not redirect to HTTPS</td><td class="mono">http://127.0.0.1:8084</td><td>Alert queued</td><td class="mono nowrap">2026-12-11</td></tr></tbody></table>
+
+    <h3>Scan History Trend (Up to Scan #5)</h3>
+    
+    <table>
+      <thead>
+        <tr>
+          <th>Scan ID</th>
+          <th>Timestamp (UTC)</th>
+          <th>Status</th>
+          <th>Posture Score</th>
+          <th>Coverage</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="current-scan-row"><td class="mono">#5 (this report)</td><td class="mono nowrap">2026-12-11 13:38:45 UTC</td><td>completed</td><td>85/100 (Good)</td><td>7/7 completed, 0 failed, 0 skipped</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+
+</body></html>
