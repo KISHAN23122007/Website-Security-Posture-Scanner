@@ -61,7 +61,7 @@ Upgrade pip and install the project in editable mode with development dependenci
 
 ```bash
 python -m pip install --upgrade pip
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
 Editable installation allows changes to the source package to be used without reinstalling the project after every modification.
@@ -471,7 +471,7 @@ Confirm that Python 3.12 or later is installed and that the virtual environment 
 Activate the virtual environment and reinstall the project in editable mode:
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
 ### CLI command not found

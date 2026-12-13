@@ -103,13 +103,13 @@ Upgrade pip and install the project:
 
 ```bash
 python -m pip install --upgrade pip
-pip install -e .
+python -m pip install -e .
 ```
 
 To install development and testing dependencies as well:
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
 ### Windows PowerShell
@@ -130,13 +130,13 @@ Install the project:
 
 ```powershell
 python -m pip install --upgrade pip
-pip install -e .
+python -m pip install -e .
 ```
 
 For development and testing dependencies:
 
 ```powershell
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
 ## 7. Start the web application
@@ -337,7 +337,7 @@ The project uses Pytest for automated testing.
 Install development dependencies:
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
 Run the test suite:
