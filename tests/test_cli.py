@@ -115,7 +115,7 @@ def _header_finding_runners(headers: list[tuple[str, str]]) -> dict[str, CheckRu
 def test_pyproject_script_entrypoint_and_help_cli_execution() -> None:
     pyproject_path = Path(__file__).resolve().parents[1] / "pyproject.toml"
     data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
-    target = data["project"]["scripts"]["cehpoint-scanner"]
+    target = data["project"]["scripts"]["wsps-scanner"]
     assert target == "website_security_posture_scanner.cli:entrypoint"
     module_name, attr_name = target.split(":", 1)
     assert callable(getattr(importlib.import_module(module_name), attr_name))
@@ -159,7 +159,7 @@ def test_pyproject_script_entrypoint_and_help_cli_execution() -> None:
         check=False,
     )
     assert version_proc.returncode == 0
-    assert "cehpoint-scanner" in version_proc.stdout
+    assert "wsps-scanner" in version_proc.stdout
 
 
 def test_cli_single_scan_exit_codes_json_text_and_secret_hygiene(

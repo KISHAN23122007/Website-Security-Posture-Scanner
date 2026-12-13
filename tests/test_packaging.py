@@ -51,27 +51,27 @@ def test_pyproject_metadata_and_installed_distribution() -> None:
     pyproject = tomllib.loads((_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = pyproject["project"]
 
-    assert project["name"] == "cehpoint-scanner"
+    assert project["name"] == "wsps-scanner"
     assert project["version"] == __version__
     assert project["requires-python"] == ">=3.12"
     assert project["dependencies"] == ["fastapi", "uvicorn", "sqlalchemy", "httpx"]
-    assert project["scripts"]["cehpoint-scanner"] == "website_security_posture_scanner.cli:entrypoint"
+    assert project["scripts"]["wsps-scanner"] == "website_security_posture_scanner.cli:entrypoint"
 
-    dist = metadata.distribution("cehpoint-scanner")
+    dist = metadata.distribution("wsps-scanner")
     assert dist.version == __version__
-    console_eps = [ep for ep in dist.entry_points if ep.group == "console_scripts" and ep.name == "cehpoint-scanner"]
+    console_eps = [ep for ep in dist.entry_points if ep.group == "console_scripts" and ep.name == "wsps-scanner"]
     assert len(console_eps) == 1
     assert console_eps[0].value == "website_security_posture_scanner.cli:entrypoint"
 
 
 def test_cli_entrypoint_and_python_module_execution(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    # Verify callable entrypoint directly (`cehpoint-scanner --version`).
-    monkeypatch.setattr(sys, "argv", ["cehpoint-scanner", "--version"])
+    # Verify callable entrypoint directly (`wsps-scanner --version`).
+    monkeypatch.setattr(sys, "argv", ["wsps-scanner", "--version"])
     with pytest.raises(SystemExit) as exc_info:
         entrypoint()
     assert exc_info.value.code == 0
     captured = capsys.readouterr()
-    assert captured.out.strip() == f"cehpoint-scanner {__version__}"
+    assert captured.out.strip() == f"wsps-scanner {__version__}"
 
     # Verify `python -m website_security_posture_scanner` works cleanly in a subprocess.
     ver_proc = subprocess.run(

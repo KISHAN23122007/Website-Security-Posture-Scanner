@@ -234,21 +234,21 @@ The project provides a CLI for individual scans, batch scans, and scheduled moni
 Display general help:
 
 ```bash
-cehpoint-scanner --help
+wsps-scanner --help
 ```
 
 Display the installed version:
 
 ```bash
-cehpoint-scanner --version
+wsps-scanner --version
 ```
 
 View command-specific help:
 
 ```bash
-cehpoint-scanner scan --help
-cehpoint-scanner batch --help
-cehpoint-scanner scheduler --help
+wsps-scanner scan --help
+wsps-scanner batch --help
+wsps-scanner scheduler --help
 ```
 
 The CLI provides:

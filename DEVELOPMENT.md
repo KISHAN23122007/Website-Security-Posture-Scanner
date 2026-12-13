@@ -182,15 +182,15 @@ The project provides a CLI for individual scans, batch scans and scheduled proce
 Display available commands:
 
 ```bash
-cehpoint-scanner --help
+wsps-scanner --help
 ```
 
 Display command-specific arguments:
 
 ```bash
-cehpoint-scanner scan --help
-cehpoint-scanner batch --help
-cehpoint-scanner scheduler --help
+wsps-scanner scan --help
+wsps-scanner batch --help
+wsps-scanner scheduler --help
 ```
 
 The main CLI operations are:

@@ -3,7 +3,7 @@ requires = ["setuptools>=68.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "cehpoint-scanner"
+name = "wsps-scanner"
 version = "0.1.0"
 description = "Website security posture scanner backend and CLI."
 readme = "README.md"
@@ -21,7 +21,7 @@ dev = [
 ]
 
 [project.scripts]
-cehpoint-scanner = "website_security_posture_scanner.cli:entrypoint"
+wsps-scanner = "website_security_posture_scanner.cli:entrypoint"
 
 [tool.setuptools.packages.find]
 where = ["src"]

@@ -140,7 +140,7 @@ def _bounded_schedule_limit(raw: str) -> int:
 
 def _build_parser() -> _StrictArgumentParser:
     parser = _StrictArgumentParser(
-        prog="cehpoint-scanner",
+        prog="wsps-scanner",
         description=(
             "Run safe, ownership-gated security posture scans, batch scans, and "
             "scheduled monitoring against registered websites or authorized local lab targets."
