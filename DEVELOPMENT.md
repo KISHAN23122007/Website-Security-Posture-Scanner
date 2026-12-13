@@ -98,6 +98,9 @@ The main application package is located under `src/`.
 ```text
 src/
 └── website_security_posture_scanner/
+    ├── __init__.py
+    ├── __main__.py
+    ├── _compat.py
     ├── main.py
     ├── cli.py
     ├── batch_scanner.py
@@ -140,10 +143,24 @@ src/
 Additional project directories:
 
 - `tests/` — automated tests.
+- `wsps_demo_factory.py` — demonstration application factory used in the README.
+- A second package directory under `src/` and a second module in the project root — deprecated compatibility aliases for installations created before the rename (see below).
 - `docs/` — architecture, workflow, requirements and security documentation.
 - `releases/` — release artifacts, where applicable.
 
 Refer to the source files for the current implementation details.
+
+### Backward-compatibility layer
+
+Installations that predate the current project name remain supported for a transition period. Do not remove or extend these pieces without discussion:
+
+- `_compat.py` — `get_env()` reads a `WSPS_*` variable and falls back to the previous prefix with a one-time `FutureWarning`. Always read configuration through it.
+- The alias package under `src/` (named after the previous project name) — import alias. Its meta-path finder maps each submodule to the same module object as the current package (no duplicate copies).
+- `cli.legacy_entrypoint` — deprecated console-script alias.
+- `ownership_verification.py` — `LEGACY_*` constants. `verify_challenge()` accepts the stored legacy-form DNS/file location, and probes the stored location.
+- `storage/repository.py` — `_CHALLENGE_HASH_DOMAIN` is **frozen**. Changing it invalidates every stored challenge hash.
+
+Tests: `tests/test_legacy_env_compat.py`, `tests/test_legacy_verification_compat.py`, `tests/test_legacy_package_alias.py`.
 
 ## 5. Running the test suite
 

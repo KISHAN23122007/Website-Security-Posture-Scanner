@@ -2,6 +2,21 @@
 
 All notable project changes are documented in this file.
 
+## [Unreleased]
+
+### Changed
+- Neutral project naming: package `website_security_posture_scanner`, command `wsps-scanner`, environment prefix `WSPS_`, demonstration factory `wsps_demo_factory`, default database filename `posture_scanner.db`.
+- New ownership-verification challenges use `_wsps-verification` DNS names, `/.well-known/wsps-verification.txt` and `wsps-verify-` tokens.
+- Notification emails use the `[WSPS Alert]` subject prefix and `X-WSPS-*` headers; default sender/recipient addresses changed.
+- Installation instructions use `python -m pip install` so they work where `pip.exe` is blocked on Windows.
+- README documents running `main:app` directly, trusted local lab origins and all SMTP settings.
+
+### Deprecated
+- Previous environment-variable prefix, command name, import path and demonstration-factory module remain available as transitional aliases that print deprecation notices.
+
+### Compatibility
+- Existing databases need no migration; previously issued ownership challenges and tokens keep verifying.
+
 ## [0.1.0] - Initial implementation
 
 ### Added

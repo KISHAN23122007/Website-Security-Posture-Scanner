@@ -167,6 +167,16 @@ Once the server starts, open the dashboard:
 
 Keep the terminal running while using the application. Press `Ctrl+C` to stop the server.
 
+### Running the API module directly
+
+Instead of the demonstration factory you can start the application module itself:
+
+```bash
+uvicorn website_security_posture_scanner.main:app --host 127.0.0.1 --port 8000
+```
+
+In this mode the database comes from `WSPS_DATABASE_URL`, and the explicitly trusted local lab origins come from `WSPS_TRUSTED_LOCAL_LAB_ORIGINS` (a comma-separated list such as `http://127.0.0.1:8081,http://127.0.0.1:8082`). Programmatic callers can pass the same list as `ScannerPolicyConfig(trusted_local_lab_origins=(...))` to `create_app()`; the demonstration factory does exactly this for its four fixed local origins.
+
 **Important:** This command starts the included local demonstration application. It is not a general production deployment configuration. The dashboard is deliberately bound to the local loopback interface. Do not expose the operator dashboard directly to the public internet.
 
 ## 8. Configuration
@@ -196,6 +206,31 @@ $env:WSPS_DATABASE_URL = "sqlite:///./posture_scanner.db"
 The `WSPS_TRUSTED_LOCAL_LAB_ORIGINS` setting controls explicitly approved local lab origins. Use only the origins intended for your authorized local demonstration.
 
 Do not add arbitrary external websites or private network destinations to bypass target-safety restrictions.
+
+### Notification (SMTP) settings
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WSPS_SMTP_ENABLED` | `1` | Enable or disable SMTP delivery. |
+| `WSPS_SMTP_HOST` / `WSPS_SMTP_PORT` | `127.0.0.1` / `1025` | SMTP server (a local mail catcher by default). |
+| `WSPS_SMTP_STARTTLS` | `0` | Use STARTTLS. Credentials are only allowed when this is `1`. |
+| `WSPS_SMTP_TIMEOUT` | `5.0` | Connection timeout in seconds. |
+| `WSPS_SMTP_SENDER` | `scanner@posture-scanner.local` | Sender address. |
+| `WSPS_ALERT_RECIPIENT` | `security-alerts@posture-scanner.local` | Default alert recipient. |
+| `WSPS_SMTP_USERNAME` / `WSPS_SMTP_PASSWORD` | empty | Optional credentials for an authenticated TLS relay. |
+| `WSPS_NOTIFICATION_MAX_ATTEMPTS` | `3` | Delivery attempts per notification. |
+| `WSPS_NOTIFICATION_RETRY_BACKOFF_SECONDS` | `60.0` | Delay between attempts. |
+| `WSPS_NOTIFICATION_LEASE_SECONDS` | `300.0` | Worker lease duration. |
+
+### Upgrading from earlier installations
+
+Installations created before the project received its current name keep working during a transition period:
+
+- Environment variables under the previous prefix are still read; the `WSPS_` name wins if both are set.
+- The previous command name, import path and demonstration-factory module still work.
+- Ownership-verification challenges and tokens issued earlier remain valid, and existing databases open unchanged; no data migration is required.
+
+Each use of a previous name prints a deprecation notice that names the exact replacement. Switch to the `WSPS_` variables, the `wsps-scanner` command, the `website_security_posture_scanner` package and `wsps_demo_factory` when convenient. Newly issued ownership challenges use the DNS name `_wsps-verification.<host>` and the file `/.well-known/wsps-verification.txt`.
 
 Keep local environment files, credentials, and database files out of version control.
 
@@ -346,9 +381,7 @@ Run the test suite:
 pytest
 ```
 
-**Previously recorded test result:** 734 passed, 0 failed, in 110.46 seconds.
-
-This is a historical test result, not a claim that the current checkout has just been tested. Run the test suite on your installation to obtain its current result.
+The suite is expected to pass in full on a system with a current OpenSSL. Several TLS and certificate tests generate throw-away certificates by running `openssl x509 -req ... -not_before ... -not_after ...`. On systems whose `openssl` does not support those options (for example OpenSSL 3.0.x), those tests fail during fixture generation with a `CalledProcessError`; this is an environment limitation, not a scanner defect. Run the suite on your own installation to obtain its current result.
 
 ## 16. Project structure
 
@@ -359,6 +392,7 @@ Website-Security-Posture-Scanner/
 │   └── website_security_posture_scanner/
 │       ├── __init__.py
 │       ├── __main__.py
+│       ├── _compat.py
 │       ├── main.py
 │       ├── cli.py
 │       ├── batch_scanner.py
@@ -404,6 +438,7 @@ Website-Security-Posture-Scanner/
 │   └── SECURITY_CHECKS.md
 │
 ├── tests/
+├── wsps_demo_factory.py
 ├── pyproject.toml
 ├── .env.example
 ├── .gitignore
