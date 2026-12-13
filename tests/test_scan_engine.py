@@ -16,7 +16,7 @@ import pytest
 from sqlalchemy import event, text
 from sqlalchemy.engine import Engine
 
-from cehpoint_scanner.checks import (
+from website_security_posture_scanner.checks import (
     CERTIFICATE_CHECK_ID,
     COOKIES_CHECK_ID,
     EXPOSED_PATHS_CHECK_ID,
@@ -32,7 +32,7 @@ from cehpoint_scanner.checks import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     CertificateVerificationStatus,
     PrimaryHandshakeStatus,
     ProtocolSupportStatus,
@@ -43,7 +43,7 @@ from cehpoint_scanner.safe_transport import (
     TransportConfig,
     inspect_tls_endpoint,
 )
-from cehpoint_scanner.scan_engine import (
+from website_security_posture_scanner.scan_engine import (
     BASIC_SCAN_CHECKS,
     DEFAULT_BASIC_RUNNERS,
     ScanExecutionConfig,
@@ -51,10 +51,10 @@ from cehpoint_scanner.scan_engine import (
     ScanProfile,
     UnsupportedScanProfileError,
 )
-import cehpoint_scanner.scan_engine as scan_engine_module
-from cehpoint_scanner.scoring import PostureLabel
-from cehpoint_scanner.storage import create_sqlite_engine, init_db
-from cehpoint_scanner.storage.repository import (
+import website_security_posture_scanner.scan_engine as scan_engine_module
+from website_security_posture_scanner.scoring import PostureLabel
+from website_security_posture_scanner.storage import create_sqlite_engine, init_db
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     PersistenceValidationError,
     ScanRepository,

@@ -16,7 +16,7 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError, OperationalError, StatementError
 from sqlalchemy.orm import Session
 
-from cehpoint_scanner.checks import (
+from website_security_posture_scanner.checks import (
     REGISTERED_CHECK_SPECS,
     CheckResult,
     CheckStatus,
@@ -28,7 +28,7 @@ from cehpoint_scanner.checks import (
     evaluate_security_headers,
     evaluate_tls_posture,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     CertificateVerificationStatus,
     PrimaryHandshakeStatus,
     ProtocolSupportStatus,
@@ -39,7 +39,7 @@ from cehpoint_scanner.safe_transport import (
     TLSProtocolProbe,
     TLSTransportErrorCategory,
 )
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.storage import (
     CURRENT_SCHEMA_VERSION,
     CheckCatalogRecord,
     CheckResultRecord,
@@ -293,7 +293,7 @@ class TestDatabaseEngineAndCatalogInitialization:
         assert "BEGIN" in begin_statements
         assert "BEGIN IMMEDIATE" in begin_statements
 
-        monkeypatch.setattr("cehpoint_scanner.storage.db.time.sleep", lambda _: None)
+        monkeypatch.setattr("website_security_posture_scanner.storage.db.time.sleep", lambda _: None)
         attempts = {"count": 0}
 
         def _flaky_op(session: Session) -> str:

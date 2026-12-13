@@ -11,16 +11,16 @@ import html
 import re
 from typing import Any
 
-from cehpoint_scanner.checks import REGISTERED_CHECK_SPECS
-from cehpoint_scanner.scoring import PostureLabel, label_for_score
-from cehpoint_scanner.storage.models import SEVERITY_VALUES
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.checks import REGISTERED_CHECK_SPECS
+from website_security_posture_scanner.scoring import PostureLabel, label_for_score
+from website_security_posture_scanner.storage.models import SEVERITY_VALUES
+from website_security_posture_scanner.storage.repository import (
     CheckResultView,
     FindingLifecycleEventView,
     FindingObservationView,
     ScanView,
 )
-from cehpoint_scanner.storage.schedule_repository import RegressionEventView
+from website_security_posture_scanner.storage.schedule_repository import RegressionEventView
 
 _CHECK_TITLES: dict[str, str] = {spec.check_id: spec.title for spec in REGISTERED_CHECK_SPECS}
 _SEVERITY_LABELS: dict[str, str] = {

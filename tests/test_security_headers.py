@@ -16,7 +16,7 @@ import threading
 import httpx
 import pytest
 
-from cehpoint_scanner.checks import (
+from website_security_posture_scanner.checks import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -28,7 +28,7 @@ from cehpoint_scanner.checks import (
     check_security_headers,
     evaluate_security_headers,
 )
-from cehpoint_scanner.safe_transport import SafeResponse, TransportConfig
+from website_security_posture_scanner.safe_transport import SafeResponse, TransportConfig
 
 
 def _make_response(

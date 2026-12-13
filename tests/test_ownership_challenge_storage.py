@@ -16,9 +16,9 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
-from cehpoint_scanner.checks import REGISTERED_CHECK_SPECS
-from cehpoint_scanner.scan_engine import ScanExecutionService
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.checks import REGISTERED_CHECK_SPECS
+from website_security_posture_scanner.scan_engine import ScanExecutionService
+from website_security_posture_scanner.storage import (
     CHALLENGE_METHODS,
     CHALLENGE_STATUSES,
     CURRENT_SCHEMA_VERSION,
@@ -37,7 +37,7 @@ from cehpoint_scanner.storage import (
     run_read_tx,
     run_write_tx,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     EntityNotFoundError,
     InvalidStateTransitionError,
@@ -989,7 +989,7 @@ class TestSecurityReviewFindingsRemediations:
         finally:
             conn.close()
 
-        import cehpoint_scanner.storage.db as db_module
+        import website_security_posture_scanner.storage.db as db_module
 
         # Inject a mid-migration syntax error in the trigger list after create_all() runs.
         broken_triggers = db_module.SQLITE_SCHEMA_TRIGGERS + ("CREATE TRIGGER broken_syntax INVALID SQL",)
@@ -1593,7 +1593,7 @@ class TestV2ToV3MigrationAndTriggerRefresh:
     def test_failed_v2_to_v3_migration_rolls_back_atomically_and_recovers(
         self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from cehpoint_scanner.storage import db as db_mod
+        from website_security_posture_scanner.storage import db as db_mod
 
         db_file = tmp_path / "fail_v2_v3.db"
         odd_salt = "d" * 33

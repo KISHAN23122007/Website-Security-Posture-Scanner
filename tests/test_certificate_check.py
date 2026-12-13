@@ -15,7 +15,7 @@ import threading
 
 import pytest
 
-from cehpoint_scanner.checks import (
+from website_security_posture_scanner.checks import (
     CheckStatus,
     ObservationStatus,
     Severity,
@@ -23,7 +23,7 @@ from cehpoint_scanner.checks import (
     evaluate_certificate,
     evaluate_tls_posture,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     CertificateVerificationStatus,
     PrimaryHandshakeStatus,
     ProtocolSupportStatus,

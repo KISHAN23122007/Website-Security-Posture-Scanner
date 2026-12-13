@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 import httpx
 import pytest
 
-from cehpoint_scanner.checks import (
+from website_security_posture_scanner.checks import (
     CERTIFICATE_CHECK_ID,
     COOKIES_CHECK_ID,
     EXPOSED_PATHS_CHECK_ID,
@@ -27,9 +27,9 @@ from cehpoint_scanner.checks import (
     evaluate_security_headers,
     evaluate_tls_posture,
 )
-from cehpoint_scanner.checks.exposed_paths import evaluate_exposed_path_probe
-from cehpoint_scanner.main import create_app
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.checks.exposed_paths import evaluate_exposed_path_probe
+from website_security_posture_scanner.main import create_app
+from website_security_posture_scanner.safe_transport import (
     CertificateVerificationStatus,
     PrimaryHandshakeStatus,
     ProtocolSupportStatus,
@@ -39,9 +39,9 @@ from cehpoint_scanner.safe_transport import (
     TLSProtocolProbe,
     TLSTransportErrorCategory,
 )
-from cehpoint_scanner.scan_engine import CheckExecutionContext, CheckRunner
-from cehpoint_scanner.storage import create_sqlite_engine
-from cehpoint_scanner.storage.repository import ScannerPolicyConfig, SiteRepository
+from website_security_posture_scanner.scan_engine import CheckExecutionContext, CheckRunner
+from website_security_posture_scanner.storage import create_sqlite_engine
+from website_security_posture_scanner.storage.repository import ScannerPolicyConfig, SiteRepository
 
 _T0 = datetime(2026, 6, 1, 12, 0, tzinfo=timezone.utc)
 

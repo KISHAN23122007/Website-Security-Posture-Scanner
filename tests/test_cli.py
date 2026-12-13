@@ -15,7 +15,7 @@ import tomllib
 import httpx
 import pytest
 
-from cehpoint_scanner.checks import (
+from website_security_posture_scanner.checks import (
     CERTIFICATE_CHECK_ID,
     COOKIES_CHECK_ID,
     EXPOSED_PATHS_CHECK_ID,
@@ -27,22 +27,22 @@ from cehpoint_scanner.checks import (
     CheckStatus,
     evaluate_security_headers,
 )
-from cehpoint_scanner.cli import (
+from website_security_posture_scanner.cli import (
     DATABASE_URL_ENV_VAR,
     EXIT_CLEAN,
     EXIT_FINDINGS,
     EXIT_OPERATIONAL_OR_INCOMPLETE,
     run_cli,
 )
-from cehpoint_scanner.ownership_verification import OwnershipVerificationService
-from cehpoint_scanner.safe_transport import SafeResponse
-from cehpoint_scanner.scan_engine import CheckExecutionContext, CheckRunner
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.ownership_verification import OwnershipVerificationService
+from website_security_posture_scanner.safe_transport import SafeResponse
+from website_security_posture_scanner.scan_engine import CheckExecutionContext, CheckRunner
+from website_security_posture_scanner.storage import (
     OwnershipChallengeRepository,
     create_sqlite_engine,
     init_db,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     ScanRepository,
     ScannerPolicyConfig,
     SiteRepository,
@@ -116,12 +116,12 @@ def test_pyproject_script_entrypoint_and_help_cli_execution() -> None:
     pyproject_path = Path(__file__).resolve().parents[1] / "pyproject.toml"
     data = tomllib.loads(pyproject_path.read_text(encoding="utf-8"))
     target = data["project"]["scripts"]["cehpoint-scanner"]
-    assert target == "cehpoint_scanner.cli:entrypoint"
+    assert target == "website_security_posture_scanner.cli:entrypoint"
     module_name, attr_name = target.split(":", 1)
     assert callable(getattr(importlib.import_module(module_name), attr_name))
 
     top_help = subprocess.run(
-        [sys.executable, "-m", "cehpoint_scanner", "--help"],
+        [sys.executable, "-m", "website_security_posture_scanner", "--help"],
         capture_output=True,
         text=True,
         check=False,
@@ -132,7 +132,7 @@ def test_pyproject_script_entrypoint_and_help_cli_execution() -> None:
     assert "CI Exit Codes" in top_help.stdout
 
     scan_help = subprocess.run(
-        [sys.executable, "-m", "cehpoint_scanner", "scan", "--help"],
+        [sys.executable, "-m", "website_security_posture_scanner", "scan", "--help"],
         capture_output=True,
         text=True,
         check=False,
@@ -143,7 +143,7 @@ def test_pyproject_script_entrypoint_and_help_cli_execution() -> None:
     assert "--json" in scan_help.stdout
 
     batch_help = subprocess.run(
-        [sys.executable, "-m", "cehpoint_scanner", "batch", "--help"],
+        [sys.executable, "-m", "website_security_posture_scanner", "batch", "--help"],
         capture_output=True,
         text=True,
         check=False,
@@ -153,7 +153,7 @@ def test_pyproject_script_entrypoint_and_help_cli_execution() -> None:
     assert "--max-workers" in batch_help.stdout
 
     version_proc = subprocess.run(
-        [sys.executable, "-m", "cehpoint_scanner", "--version"],
+        [sys.executable, "-m", "website_security_posture_scanner", "--version"],
         capture_output=True,
         text=True,
         check=False,
@@ -546,7 +546,7 @@ def test_cli_missing_db_parent_dir_and_malformed_json_args_subprocess(tmp_path: 
     assert str(missing_parent) not in out_json.getvalue()
 
     proc_missing_db = subprocess.run(
-        [sys.executable, "-m", "cehpoint_scanner", "scan", "--db", str(missing_db), "--site-id", "1", "--json"],
+        [sys.executable, "-m", "website_security_posture_scanner", "scan", "--db", str(missing_db), "--site-id", "1", "--json"],
         capture_output=True,
         text=True,
         check=False,
@@ -565,7 +565,7 @@ def test_cli_missing_db_parent_dir_and_malformed_json_args_subprocess(tmp_path: 
         ["--json"],
     ):
         proc = subprocess.run(
-            [sys.executable, "-m", "cehpoint_scanner", *bad_args],
+            [sys.executable, "-m", "website_security_posture_scanner", *bad_args],
             capture_output=True,
             text=True,
             check=False,

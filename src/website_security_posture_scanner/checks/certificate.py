@@ -1,7 +1,7 @@
 """Reusable TLS certificate posture check (FR-07).
 
-Evaluates a :class:`~cehpoint_scanner.safe_transport.TLSEndpointInspection`
-produced by :func:`~cehpoint_scanner.safe_transport.inspect_tls_endpoint`:
+Evaluates a :class:`~website_security_posture_scanner.safe_transport.TLSEndpointInspection`
+produced by :func:`~website_security_posture_scanner.safe_transport.inspect_tls_endpoint`:
   - Strict verification failures (expired, not-yet-valid, hostname mismatch,
     untrusted or invalid chain).
   - Verified certificate expiration window (``>30d`` pass, ``8-30d`` low,
@@ -20,7 +20,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from datetime import UTC, datetime
 
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -28,7 +28,7 @@ from cehpoint_scanner.checks.models import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     CertificateVerificationStatus,
     PrimaryHandshakeStatus,
     TLSEndpointInspection,

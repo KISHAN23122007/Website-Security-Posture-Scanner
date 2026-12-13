@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError, OperationalError
 
-from cehpoint_scanner.checks import (
+from website_security_posture_scanner.checks import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -21,12 +21,12 @@ from cehpoint_scanner.checks import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.storage import (
     PersistenceValidationError,
     create_sqlite_engine,
     init_db,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     EntityNotFoundError,
     InvalidStateTransitionError,
@@ -785,7 +785,7 @@ class TestConcurrencyRollbackRetryAndZeroNetworkIsolation:
         assert scans.list_lifecycle_events_for_scan(scan.id) == []
 
         # Repository write retries cleanly on transient SQLITE_BUSY OperationalError.
-        from cehpoint_scanner.storage import db as db_mod
+        from website_security_posture_scanner.storage import db as db_mod
 
         monkeypatch.setattr(db_mod.time, "sleep", lambda _: None)
         real_run_write_tx = db_mod.run_write_tx
@@ -802,7 +802,7 @@ class TestConcurrencyRollbackRetryAndZeroNetworkIsolation:
 
             return real_run_write_tx(eng, _wrapped, **kwargs)
 
-        monkeypatch.setattr("cehpoint_scanner.storage.repository.run_write_tx", _busy_once_run_write_tx)
+        monkeypatch.setattr("website_security_posture_scanner.storage.repository.run_write_tx", _busy_once_run_write_tx)
         finalized = scans.finalize_scan(
             scan.id, [_hdr_pass(), _tls_pass()], posture_score=100, now=_step(6)
         )
@@ -1061,7 +1061,7 @@ class TestGroup3AuditRemediationRegressions:
         )
 
         # 1. Default now=None re-samples timestamp inside BEGIN IMMEDIATE on retry.
-        from cehpoint_scanner.storage import db as db_mod
+        from website_security_posture_scanner.storage import db as db_mod
 
         ticks = iter(
             [
@@ -1071,7 +1071,7 @@ class TestGroup3AuditRemediationRegressions:
         )
         monkeypatch.setattr(db_mod.time, "sleep", lambda _: None)
         monkeypatch.setattr(
-            "cehpoint_scanner.storage.repository.datetime",
+            "website_security_posture_scanner.storage.repository.datetime",
             type(
                 "_FakeDT",
                 (),
@@ -1093,7 +1093,7 @@ class TestGroup3AuditRemediationRegressions:
 
             return real_run_write_tx(eng, _wrapped, **kwargs)
 
-        monkeypatch.setattr("cehpoint_scanner.storage.repository.run_write_tx", _busy_retry_once)
+        monkeypatch.setattr("website_security_posture_scanner.storage.repository.run_write_tx", _busy_retry_once)
         scan_retry = scans.enqueue_scan(site_id=lab.id, requested_checks=("security_headers",))
         assert scan_retry.queued_at == _step(5)
         monkeypatch.undo()
@@ -1179,7 +1179,7 @@ class TestGroup3AuditRemediationRegressions:
 
         # Automatic now=None when clock lags behind persisted executed_at clamps monotonically to executed_at.
         monkeypatch.setattr(
-            "cehpoint_scanner.storage.repository.datetime",
+            "website_security_posture_scanner.storage.repository.datetime",
             type(
                 "_LaggingDT",
                 (),

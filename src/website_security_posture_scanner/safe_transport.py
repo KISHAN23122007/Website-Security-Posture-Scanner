@@ -1,7 +1,7 @@
 """Safe HTTP/HTTPS transport with DNS/IP pinning, TLS verification, and hop guards.
 
 This module implements the connection-time network safety layer on top of
-:mod:`cehpoint_scanner.target_safety`:
+:mod:`website_security_posture_scanner.target_safety`:
   1. Re-validates every candidate URL and redirect hop through
      ``validate_target_url`` against explicit ``allowed_origins`` and
      ``local_lab_origins`` (never trusting a caller-supplied ``is_local_lab``).
@@ -34,7 +34,7 @@ from urllib.parse import urljoin
 import httpcore
 import httpx
 
-from cehpoint_scanner.target_safety import (
+from website_security_posture_scanner.target_safety import (
     IPAddress,
     TargetValidationError,
     ValidatedTarget,

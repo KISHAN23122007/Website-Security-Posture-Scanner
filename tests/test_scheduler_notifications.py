@@ -18,8 +18,8 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from cehpoint_scanner.checks import evaluate_security_headers
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks import evaluate_security_headers
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -27,18 +27,18 @@ from cehpoint_scanner.checks.models import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.cli import run_cli
-from cehpoint_scanner.main import create_app
-from cehpoint_scanner.safe_transport import SafeResponse
-from cehpoint_scanner.scan_engine import ScanExecutionConfig, ScanExecutionService
-from cehpoint_scanner.scheduler import (
+from website_security_posture_scanner.cli import run_cli
+from website_security_posture_scanner.main import create_app
+from website_security_posture_scanner.safe_transport import SafeResponse
+from website_security_posture_scanner.scan_engine import ScanExecutionConfig, ScanExecutionService
+from website_security_posture_scanner.scheduler import (
     MonitoringSchedulerService,
     SMTPNotificationConfig,
     SchedulerWorkerConfig,
     redact_secret_text,
     run_scheduler_worker,
 )
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.storage import (
     CURRENT_SCHEMA_VERSION,
     Base,
     NotificationRecord,
@@ -54,7 +54,7 @@ from cehpoint_scanner.storage import (
     run_read_tx,
     run_write_tx,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     EntityNotFoundError,
     InvalidStateTransitionError,
     ScanRepository,
@@ -1460,7 +1460,7 @@ def test_scheduler_cli_worker_automatic_execution_restart_and_anti_duplication(t
     catcher = _LoopbackSMTPServer()
 
     help_proc = subprocess.run(
-        [sys.executable, "-m", "cehpoint_scanner", "scheduler", "--help"],
+        [sys.executable, "-m", "website_security_posture_scanner", "scheduler", "--help"],
         capture_output=True,
         text=True,
         check=False,

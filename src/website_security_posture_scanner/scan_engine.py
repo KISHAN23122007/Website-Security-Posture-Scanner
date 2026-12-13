@@ -12,7 +12,7 @@ from typing import Protocol
 
 import httpx
 
-from cehpoint_scanner.checks import (
+from website_security_posture_scanner.checks import (
     CERTIFICATE_CHECK_ID,
     COOKIES_CHECK_ID,
     EXPOSED_PATHS_CHECK_ID,
@@ -30,7 +30,7 @@ from cehpoint_scanner.checks import (
     evaluate_certificate,
     evaluate_tls_posture,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     DNSValidationError,
     RedirectValidationError,
     ResponseSizeLimitError,
@@ -39,16 +39,16 @@ from cehpoint_scanner.safe_transport import (
     TransportConfig,
     inspect_tls_endpoint,
 )
-from cehpoint_scanner.scoring import PostureScoreSummary, compute_posture_score
-from cehpoint_scanner.storage.models import TERMINAL_SCAN_STATUSES
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.scoring import PostureScoreSummary, compute_posture_score
+from website_security_posture_scanner.storage.models import TERMINAL_SCAN_STATUSES
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     InvalidStateTransitionError,
     ScanRepository,
     ScanView,
     ScannerPolicyConfig,
 )
-from cehpoint_scanner.target_safety import TargetValidationError, ValidatedTarget
+from website_security_posture_scanner.target_safety import TargetValidationError, ValidatedTarget
 
 BASIC_SCAN_CHECKS: tuple[str, ...] = (
     SECURITY_HEADERS_CHECK_ID,

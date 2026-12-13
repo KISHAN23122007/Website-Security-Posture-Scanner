@@ -17,14 +17,14 @@ from sqlalchemy import asc, desc, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
     ObservationStatus,
 )
-from cehpoint_scanner.storage.db import run_read_tx, run_write_tx
-from cehpoint_scanner.storage.models import (
+from website_security_posture_scanner.storage.db import run_read_tx, run_write_tx
+from website_security_posture_scanner.storage.models import (
     ABORT_REASONS,
     CHALLENGE_METHODS,
     CHALLENGE_STATUSES,
@@ -42,7 +42,7 @@ from cehpoint_scanner.storage.models import (
     ScanRecord,
     SiteRecord,
 )
-from cehpoint_scanner.storage.sanitization import (
+from website_security_posture_scanner.storage.sanitization import (
     MAX_ERROR_CODE_LEN,
     MAX_ERROR_MESSAGE_LEN,
     PersistenceValidationError,
@@ -52,7 +52,7 @@ from cehpoint_scanner.storage.sanitization import (
     validate_check_result_for_persistence,
     validate_sanitized_finding,
 )
-from cehpoint_scanner.target_safety import (
+from website_security_posture_scanner.target_safety import (
     TargetValidationError,
     ValidatedTarget,
     _build_local_lab_allowlist,

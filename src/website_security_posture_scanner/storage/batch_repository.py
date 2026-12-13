@@ -11,8 +11,8 @@ from sqlalchemy import asc, desc, select
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
-from cehpoint_scanner.storage.db import run_read_tx, run_write_tx
-from cehpoint_scanner.storage.models import (
+from website_security_posture_scanner.storage.db import run_read_tx, run_write_tx
+from website_security_posture_scanner.storage.models import (
     BATCH_TRIGGER_SOURCES,
     MAX_BATCH_WORKERS,
     TERMINAL_BATCH_ITEM_STATUSES,
@@ -21,11 +21,11 @@ from cehpoint_scanner.storage.models import (
     ScanBatchItemRecord,
     ScanBatchRecord,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     EntityNotFoundError,
     InvalidStateTransitionError,
 )
-from cehpoint_scanner.storage.sanitization import sanitize_controlled_text
+from website_security_posture_scanner.storage.sanitization import sanitize_controlled_text
 
 MAX_BATCH_SITES = 50
 

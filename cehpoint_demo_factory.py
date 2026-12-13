@@ -3,8 +3,8 @@
 Copy this file into the CEHpoint project root, alongside pyproject.toml, then run:
   uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
 """
-from cehpoint_scanner.main import create_app
-from cehpoint_scanner.storage.repository import ScannerPolicyConfig
+from website_security_posture_scanner.main import create_app
+from website_security_posture_scanner.storage.repository import ScannerPolicyConfig
 
 
 def create_local_lab_app():

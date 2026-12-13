@@ -13,14 +13,14 @@ from fastapi.testclient import TestClient
 import httpx
 import pytest
 
-from cehpoint_scanner.main import APP_TITLE, app as default_app, create_app
-from cehpoint_scanner.ownership_verification import (
+from website_security_posture_scanner.main import APP_TITLE, app as default_app, create_app
+from website_security_posture_scanner.ownership_verification import (
     DEFAULT_MAX_CHALLENGES_PER_WINDOW,
     TOKEN_PREFIX,
 )
-from cehpoint_scanner.safe_transport import SafeResponse
-from cehpoint_scanner.storage import CheckCatalogRecord, create_sqlite_engine, run_write_tx
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.safe_transport import SafeResponse
+from website_security_posture_scanner.storage import CheckCatalogRecord, create_sqlite_engine, run_write_tx
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     ScanRepository,
     ScannerPolicyConfig,

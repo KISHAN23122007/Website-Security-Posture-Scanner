@@ -12,13 +12,13 @@ import re
 import smtplib
 import threading
 
-from cehpoint_scanner.scan_engine import (
+from website_security_posture_scanner.scan_engine import (
     ScanExecutionOutcome,
     ScanExecutionService,
     ScanOrchestrationError,
     ScanProfile,
 )
-from cehpoint_scanner.storage.models import (
+from website_security_posture_scanner.storage.models import (
     DEFAULT_NOTIFICATION_LEASE_SECONDS,
     DEFAULT_SCHEDULE_LEASE_SECONDS,
     MAX_NOTIFICATION_ATTEMPTS,
@@ -29,7 +29,7 @@ from cehpoint_scanner.storage.models import (
     SCHEDULE_DEFAULT_INTERVAL_HOURS,
     SEVERITY_VALUES,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     EntityNotFoundError,
     FindingLifecycleEventView,
@@ -40,15 +40,15 @@ from cehpoint_scanner.storage.repository import (
     SiteRepository,
     SiteView,
 )
-from cehpoint_scanner.storage.sanitization import PersistenceValidationError
-from cehpoint_scanner.storage.schedule_repository import (
+from website_security_posture_scanner.storage.sanitization import PersistenceValidationError
+from website_security_posture_scanner.storage.schedule_repository import (
     NotificationView,
     RegressionEventView,
     ScanScheduleView,
     ScheduleRepository,
     _bounded_controlled_text,
 )
-from cehpoint_scanner.target_safety import TargetValidationError
+from website_security_posture_scanner.target_safety import TargetValidationError
 
 _SEVERITY_RANK: dict[str, int] = {
     "critical": 5,

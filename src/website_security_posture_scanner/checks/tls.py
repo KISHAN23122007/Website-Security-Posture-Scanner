@@ -1,7 +1,7 @@
 """Reusable TLS protocol and cipher posture check (FR-06).
 
-Evaluates a :class:`~cehpoint_scanner.safe_transport.TLSEndpointInspection`
-produced by :func:`~cehpoint_scanner.safe_transport.inspect_tls_endpoint`:
+Evaluates a :class:`~website_security_posture_scanner.safe_transport.TLSEndpointInspection`
+produced by :func:`~website_security_posture_scanner.safe_transport.inspect_tls_endpoint`:
   - Deprecated protocol versions (``TLSv1.0``, ``TLSv1.1``) vs modern TLS
     (``TLSv1.2``, ``TLSv1.3``).
   - Negotiated cipher suite strength and TLS <= 1.2 forward secrecy (PFS).
@@ -20,7 +20,7 @@ from collections.abc import Iterable
 from enum import StrEnum
 import re
 
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -28,7 +28,7 @@ from cehpoint_scanner.checks.models import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     CertificateVerificationStatus,
     PrimaryHandshakeStatus,
     ProtocolSupportStatus,

@@ -9,7 +9,7 @@ Probes ONLY a small, fixed list of sensitive paths:
 
 Security guarantees:
   - No directory brute-forcing or crawling.
-  - Uses :class:`~cehpoint_scanner.safe_transport.SafeHTTPTransport` with
+  - Uses :class:`~website_security_posture_scanner.safe_transport.SafeHTTPTransport` with
     ``follow_redirects=False`` and reads at most a small bounded initial prefix
     (<= 4 KiB) to verify path-specific indicators before immediately discarding bytes.
   - HTTP ``200`` alone never produces a finding; non-HTML ``Content-Type`` and a
@@ -27,7 +27,7 @@ import re
 
 import httpx
 
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -35,7 +35,7 @@ from cehpoint_scanner.checks.models import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     DNSValidationError,
     ResponseSizeLimitError,
     ResolvedTarget,
@@ -44,7 +44,7 @@ from cehpoint_scanner.safe_transport import (
     TransportConfig,
     resolve_and_validate_target,
 )
-from cehpoint_scanner.target_safety import TargetValidationError, validate_target_url
+from website_security_posture_scanner.target_safety import TargetValidationError, validate_target_url
 
 CHECK_ID = "exposed_paths"
 

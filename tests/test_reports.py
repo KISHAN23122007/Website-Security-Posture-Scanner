@@ -7,8 +7,8 @@ from datetime import UTC, datetime, timedelta
 from fastapi.testclient import TestClient
 import httpx
 
-from cehpoint_scanner.checks import evaluate_security_headers
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks import evaluate_security_headers
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -16,16 +16,16 @@ from cehpoint_scanner.checks.models import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.main import create_app
-from cehpoint_scanner.reports import (
+from website_security_posture_scanner.main import create_app
+from website_security_posture_scanner.reports import (
     build_printable_report_data,
     redact_report_text,
     render_printable_scan_report_html,
 )
-from cehpoint_scanner.safe_transport import SafeResponse
-from cehpoint_scanner.scheduler import SMTPNotificationConfig
-from cehpoint_scanner.storage import create_sqlite_engine, init_db
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.safe_transport import SafeResponse
+from website_security_posture_scanner.scheduler import SMTPNotificationConfig
+from website_security_posture_scanner.storage import create_sqlite_engine, init_db
+from website_security_posture_scanner.storage.repository import (
     CheckResultView,
     FindingObservationView,
     ScanRepository,

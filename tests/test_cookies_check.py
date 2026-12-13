@@ -15,7 +15,7 @@ import threading
 
 import pytest
 
-from cehpoint_scanner.checks.cookies import (
+from website_security_posture_scanner.checks.cookies import (
     CHECK_ID,
     MAX_COOKIE_EVIDENCE_COUNT,
     MAX_FETCHED_COOKIES,
@@ -25,13 +25,13 @@ from cehpoint_scanner.checks.cookies import (
     check_cookies,
     evaluate_cookies,
 )
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckStatus,
     ObservationStatus,
     Severity,
 )
-from cehpoint_scanner.safe_transport import TransportConfig
-from cehpoint_scanner.storage.sanitization import (
+from website_security_posture_scanner.safe_transport import TransportConfig
+from website_security_posture_scanner.storage.sanitization import (
     validate_check_result_for_persistence,
     validate_sanitized_finding,
 )

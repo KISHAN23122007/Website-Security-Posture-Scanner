@@ -11,7 +11,7 @@ import ssl
 import subprocess
 import threading
 
-from cehpoint_scanner.checks.mixed_content import (
+from website_security_posture_scanner.checks.mixed_content import (
     CHECK_ID,
     MAX_MIXED_CONTENT_OCCURRENCE_COUNT,
     _MAX_CSS_SCAN_CHARS,
@@ -19,13 +19,13 @@ from cehpoint_scanner.checks.mixed_content import (
     check_mixed_content,
     evaluate_mixed_content,
 )
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckStatus,
     ObservationStatus,
     Severity,
 )
-from cehpoint_scanner.safe_transport import TransportConfig
-from cehpoint_scanner.storage.sanitization import (
+from website_security_posture_scanner.safe_transport import TransportConfig
+from website_security_posture_scanner.storage.sanitization import (
     validate_check_result_for_persistence,
     validate_sanitized_finding,
 )

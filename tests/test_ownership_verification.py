@@ -20,9 +20,9 @@ import httpcore
 import pytest
 from sqlalchemy import text
 
-import cehpoint_scanner.ownership_verification as ov_mod
-import cehpoint_scanner.safe_transport as safe_transport_mod
-from cehpoint_scanner.ownership_verification import (
+import website_security_posture_scanner.ownership_verification as ov_mod
+import website_security_posture_scanner.safe_transport as safe_transport_mod
+from website_security_posture_scanner.ownership_verification import (
     ChallengeIssuance,
     DNSLookupError,
     DNSResolverConfig,
@@ -32,16 +32,16 @@ from cehpoint_scanner.ownership_verification import (
     generate_verification_token,
     query_dns_txt_records,
 )
-from cehpoint_scanner.safe_transport import PinnedNetworkBackend, SafeResponse, TransportConfig
-from cehpoint_scanner.scan_engine import ScanExecutionService
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.safe_transport import PinnedNetworkBackend, SafeResponse, TransportConfig
+from website_security_posture_scanner.scan_engine import ScanExecutionService
+from website_security_posture_scanner.storage import (
     OwnershipChallengeRecord,
     OwnershipChallengeRepository,
     create_sqlite_engine,
     init_db,
     run_read_tx,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     InvalidStateTransitionError,
     ScanRepository,

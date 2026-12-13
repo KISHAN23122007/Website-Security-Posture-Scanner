@@ -9,7 +9,7 @@ import json
 import re
 from urllib.parse import urlsplit
 
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     EvidenceValue,
@@ -17,8 +17,8 @@ from cehpoint_scanner.checks.models import (
     ObservationStatus,
     RemediationGuidance,
 )
-from cehpoint_scanner.safe_transport import CertificateVerificationStatus
-from cehpoint_scanner.target_safety import TargetValidationError, normalize_origin
+from website_security_posture_scanner.safe_transport import CertificateVerificationStatus
+from website_security_posture_scanner.target_safety import TargetValidationError, normalize_origin
 
 MAX_JSON_PAYLOAD_BYTES = 16_384
 MAX_TITLE_LEN = 255

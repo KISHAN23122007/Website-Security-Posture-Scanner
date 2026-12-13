@@ -19,13 +19,13 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from cehpoint_scanner import __version__
-from cehpoint_scanner.batch_scanner import (
+from website_security_posture_scanner import __version__
+from website_security_posture_scanner.batch_scanner import (
     BatchExecutionConfig,
     BatchScanOutcome,
     BatchScanService,
 )
-from cehpoint_scanner.ownership_verification import (
+from website_security_posture_scanner.ownership_verification import (
     ChallengeIssuance,
     DEFAULT_CHALLENGE_TTL_SECONDS,
     DEFAULT_MAX_ATTEMPTS,
@@ -37,17 +37,17 @@ from cehpoint_scanner.ownership_verification import (
     OwnershipVerificationService,
     VerificationAttemptOutcome,
 )
-from cehpoint_scanner.reports import (
+from website_security_posture_scanner.reports import (
     build_printable_report_data,
     render_printable_scan_report_html,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     SafeResponse,
     TLSEndpointInspection,
     TransportConfig,
     inspect_tls_endpoint,
 )
-from cehpoint_scanner.scan_engine import (
+from website_security_posture_scanner.scan_engine import (
     CheckRunner,
     ScanExecutionConfig,
     ScanExecutionService,
@@ -55,7 +55,7 @@ from cehpoint_scanner.scan_engine import (
     ScanProfile,
     UnsupportedScanProfileError,
 )
-from cehpoint_scanner.scheduler import (
+from website_security_posture_scanner.scheduler import (
     MonitoringSchedulerService,
     NotificationDispatchOutcome,
     RegressionEvaluationOutcome,
@@ -63,8 +63,8 @@ from cehpoint_scanner.scheduler import (
     SMTPTransport,
     ScheduleRunCycleOutcome,
 )
-from cehpoint_scanner.scoring import PostureLabel, label_for_score
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.scoring import PostureLabel, label_for_score
+from website_security_posture_scanner.storage import (
     CHALLENGE_METHODS,
     FindingRecord,
     LIFECYCLE_STATES,
@@ -90,7 +90,7 @@ from cehpoint_scanner.storage import (
     init_db,
     run_read_tx,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     CheckResultView,
     EntityNotFoundError,
@@ -105,7 +105,7 @@ from cehpoint_scanner.storage.repository import (
     SiteRepository,
     SiteView,
 )
-from cehpoint_scanner.target_safety import TargetValidationError
+from website_security_posture_scanner.target_safety import TargetValidationError
 
 APP_TITLE = "Website Security Assessment Platform"
 DATABASE_URL_ENV_VAR = "CEHPOINT_DATABASE_URL"

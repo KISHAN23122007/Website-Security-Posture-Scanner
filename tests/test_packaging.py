@@ -11,9 +11,9 @@ import tomllib
 from fastapi.testclient import TestClient
 import pytest
 
-from cehpoint_scanner import __version__
-from cehpoint_scanner.cli import entrypoint
-from cehpoint_scanner.main import _DASHBOARD_DIR, create_app
+from website_security_posture_scanner import __version__
+from website_security_posture_scanner.cli import entrypoint
+from website_security_posture_scanner.main import _DASHBOARD_DIR, create_app
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _EXPECTED_DASHBOARD_ASSETS = frozenset(
@@ -55,13 +55,13 @@ def test_pyproject_metadata_and_installed_distribution() -> None:
     assert project["version"] == __version__
     assert project["requires-python"] == ">=3.12"
     assert project["dependencies"] == ["fastapi", "uvicorn", "sqlalchemy", "httpx"]
-    assert project["scripts"]["cehpoint-scanner"] == "cehpoint_scanner.cli:entrypoint"
+    assert project["scripts"]["cehpoint-scanner"] == "website_security_posture_scanner.cli:entrypoint"
 
     dist = metadata.distribution("cehpoint-scanner")
     assert dist.version == __version__
     console_eps = [ep for ep in dist.entry_points if ep.group == "console_scripts" and ep.name == "cehpoint-scanner"]
     assert len(console_eps) == 1
-    assert console_eps[0].value == "cehpoint_scanner.cli:entrypoint"
+    assert console_eps[0].value == "website_security_posture_scanner.cli:entrypoint"
 
 
 def test_cli_entrypoint_and_python_module_execution(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
@@ -73,9 +73,9 @@ def test_cli_entrypoint_and_python_module_execution(monkeypatch: pytest.MonkeyPa
     captured = capsys.readouterr()
     assert captured.out.strip() == f"cehpoint-scanner {__version__}"
 
-    # Verify `python -m cehpoint_scanner` works cleanly in a subprocess.
+    # Verify `python -m website_security_posture_scanner` works cleanly in a subprocess.
     ver_proc = subprocess.run(
-        [sys.executable, "-m", "cehpoint_scanner", "--version"],
+        [sys.executable, "-m", "website_security_posture_scanner", "--version"],
         capture_output=True,
         text=True,
         check=False,
@@ -84,7 +84,7 @@ def test_cli_entrypoint_and_python_module_execution(monkeypatch: pytest.MonkeyPa
     assert __version__ in ver_proc.stdout
 
     help_proc = subprocess.run(
-        [sys.executable, "-m", "cehpoint_scanner", "--help"],
+        [sys.executable, "-m", "website_security_posture_scanner", "--help"],
         capture_output=True,
         text=True,
         check=False,
@@ -96,9 +96,9 @@ def test_cli_entrypoint_and_python_module_execution(monkeypatch: pytest.MonkeyPa
 
 def test_dashboard_asset_discovery_and_package_data(tmp_path: Path) -> None:
     pyproject = tomllib.loads((_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    package_data_globs = pyproject["tool"]["setuptools"]["package-data"]["cehpoint_scanner"]
+    package_data_globs = pyproject["tool"]["setuptools"]["package-data"]["website_security_posture_scanner"]
 
-    resource_dir = resources.files("cehpoint_scanner").joinpath("dashboard")
+    resource_dir = resources.files("website_security_posture_scanner").joinpath("dashboard")
     assert resource_dir.is_dir()
 
     discovered_via_resources = {

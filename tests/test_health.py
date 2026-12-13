@@ -2,8 +2,8 @@
 
 from fastapi.testclient import TestClient
 
-from cehpoint_scanner import __version__
-from cehpoint_scanner.main import APP_TITLE, app
+from website_security_posture_scanner import __version__
+from website_security_posture_scanner.main import APP_TITLE, app
 
 client = TestClient(app)
 

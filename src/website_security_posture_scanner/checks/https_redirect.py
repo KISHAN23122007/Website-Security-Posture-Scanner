@@ -1,7 +1,7 @@
 """Reusable HTTP-to-HTTPS redirect posture check (FR-08).
 
-Evaluates HTTP-to-HTTPS upgrade behavior using :class:`~cehpoint_scanner.safe_transport.SafeHTTPTransport`
-and strict per-hop target validation via :func:`~cehpoint_scanner.safe_transport.resolve_and_validate_target`:
+Evaluates HTTP-to-HTTPS upgrade behavior using :class:`~website_security_posture_scanner.safe_transport.SafeHTTPTransport`
+and strict per-hop target validation via :func:`~website_security_posture_scanner.safe_transport.resolve_and_validate_target`:
   - Detects plaintext HTTP endpoints that fail to redirect to HTTPS.
   - Detects HTTPS-to-HTTP downgrades, redirect loops, excessive redirect chains,
     malformed ``Location`` headers, and unapproved redirect targets without ever
@@ -24,7 +24,7 @@ from urllib.parse import urljoin, urlsplit
 
 import httpx
 
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -32,7 +32,7 @@ from cehpoint_scanner.checks.models import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     DNSValidationError,
     REDIRECT_STATUS_CODES,
     ResponseSizeLimitError,
@@ -42,7 +42,7 @@ from cehpoint_scanner.safe_transport import (
     TransportConfig,
     resolve_and_validate_target,
 )
-from cehpoint_scanner.target_safety import (
+from website_security_posture_scanner.target_safety import (
     TargetValidationError,
     ValidatedTarget,
     validate_target_url,

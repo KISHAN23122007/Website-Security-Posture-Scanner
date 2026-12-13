@@ -97,7 +97,7 @@ The main application package is located under `src/`.
 
 ```text
 src/
-└── cehpoint_scanner/
+└── website_security_posture_scanner/
     ├── main.py
     ├── cli.py
     ├── batch_scanner.py
@@ -212,7 +212,7 @@ The project uses SQLAlchemy for persistence and SQLite as its default lightweigh
 The storage implementation is organized under:
 
 ```text
-src/cehpoint_scanner/storage/
+src/website_security_posture_scanner/storage/
 ```
 
 Important areas include:
@@ -252,7 +252,7 @@ Use the application's existing database initialization and migration mechanisms.
 Security checks are maintained under:
 
 ```text
-src/cehpoint_scanner/checks/
+src/website_security_posture_scanner/checks/
 ```
 
 The current checks cover:
@@ -326,7 +326,7 @@ Local demonstration authorization is separate from external ownership verificati
 The dashboard source is located in:
 
 ```text
-src/cehpoint_scanner/dashboard/
+src/website_security_posture_scanner/dashboard/
 ```
 
 The dashboard is implemented using HTML, CSS and JavaScript.
@@ -383,7 +383,7 @@ Do not remove operational safeguards to improve apparent performance.
 Reporting functionality is maintained in:
 
 ```text
-src/cehpoint_scanner/reports.py
+src/website_security_posture_scanner/reports.py
 ```
 
 Report-related changes must preserve:

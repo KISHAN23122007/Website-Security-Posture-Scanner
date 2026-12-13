@@ -17,14 +17,14 @@ from typing import Any, NoReturn, TextIO
 
 from sqlalchemy.exc import SQLAlchemyError
 
-from cehpoint_scanner import __version__
-from cehpoint_scanner.batch_scanner import (
+from website_security_posture_scanner import __version__
+from website_security_posture_scanner.batch_scanner import (
     BatchExecutionConfig,
     BatchScanOutcome,
     BatchScanService,
 )
-from cehpoint_scanner.safe_transport import TLSEndpointInspection, inspect_tls_endpoint
-from cehpoint_scanner.scan_engine import (
+from website_security_posture_scanner.safe_transport import TLSEndpointInspection, inspect_tls_endpoint
+from website_security_posture_scanner.scan_engine import (
     BASIC_SCAN_CHECKS,
     CheckRunner,
     ScanExecutionConfig,
@@ -33,15 +33,15 @@ from cehpoint_scanner.scan_engine import (
     ScanProfile,
     UnsupportedScanProfileError,
 )
-from cehpoint_scanner.scheduler import (
+from website_security_posture_scanner.scheduler import (
     MonitoringSchedulerService,
     SMTPNotificationConfig,
     SMTPTransport,
     SchedulerWorkerConfig,
     run_scheduler_worker,
 )
-from cehpoint_scanner.scoring import PostureLabel, label_for_score
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.scoring import PostureLabel, label_for_score
+from website_security_posture_scanner.storage import (
     MAX_BATCH_SITES,
     MAX_BATCH_WORKERS,
     PersistenceValidationError,
@@ -51,7 +51,7 @@ from cehpoint_scanner.storage import (
     create_sqlite_engine,
     init_db,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     CheckResultView,
     EntityNotFoundError,
@@ -64,7 +64,7 @@ from cehpoint_scanner.storage.repository import (
     SiteRepository,
     SiteView,
 )
-from cehpoint_scanner.target_safety import TargetValidationError
+from website_security_posture_scanner.target_safety import TargetValidationError
 
 DATABASE_URL_ENV_VAR = "CEHPOINT_DATABASE_URL"
 TRUSTED_LOCAL_LAB_ENV_VAR = "CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS"

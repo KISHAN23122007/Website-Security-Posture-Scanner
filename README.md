@@ -356,7 +356,7 @@ This is a historical test result, not a claim that the current checkout has just
 Website-Security-Posture-Scanner/
 │
 ├── src/
-│   └── cehpoint_scanner/
+│   └── website_security_posture_scanner/
 │       ├── __init__.py
 │       ├── __main__.py
 │       ├── main.py

@@ -2,34 +2,34 @@
 
 from dataclasses import dataclass
 
-from cehpoint_scanner.checks.certificate import (
+from website_security_posture_scanner.checks.certificate import (
     CERT_EXPIRY_CRITICAL_DAYS,
     CERT_EXPIRY_SOON_DAYS,
     CHECK_ID as CERTIFICATE_CHECK_ID,
     check_certificate,
     evaluate_certificate,
 )
-from cehpoint_scanner.checks.cookies import (
+from website_security_posture_scanner.checks.cookies import (
     CHECK_ID as COOKIES_CHECK_ID,
     check_cookies,
     evaluate_cookies,
 )
-from cehpoint_scanner.checks.exposed_paths import (
+from website_security_posture_scanner.checks.exposed_paths import (
     CHECK_ID as EXPOSED_PATHS_CHECK_ID,
     check_exposed_paths,
     evaluate_exposed_path_probe,
 )
-from cehpoint_scanner.checks.https_redirect import (
+from website_security_posture_scanner.checks.https_redirect import (
     CHECK_ID as HTTPS_REDIRECT_CHECK_ID,
     check_https_redirect,
     evaluate_https_redirect,
 )
-from cehpoint_scanner.checks.mixed_content import (
+from website_security_posture_scanner.checks.mixed_content import (
     CHECK_ID as MIXED_CONTENT_CHECK_ID,
     check_mixed_content,
     evaluate_mixed_content,
 )
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -37,13 +37,13 @@ from cehpoint_scanner.checks.models import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.checks.security_headers import (
+from website_security_posture_scanner.checks.security_headers import (
     CHECK_ID as SECURITY_HEADERS_CHECK_ID,
     HSTS_MIN_MAX_AGE_SECONDS,
     check_security_headers,
     evaluate_security_headers,
 )
-from cehpoint_scanner.checks.tls import (
+from website_security_posture_scanner.checks.tls import (
     CHECK_ID as TLS_CHECK_ID,
     check_tls_posture,
     evaluate_tls_posture,

@@ -1,19 +1,19 @@
 """SQLAlchemy 2.x + SQLite persistence package for scanner state and history."""
 
-from cehpoint_scanner.storage.batch_repository import (
+from website_security_posture_scanner.storage.batch_repository import (
     MAX_BATCH_SITES,
     ScanBatchItemView,
     ScanBatchRepository,
     ScanBatchView,
 )
-from cehpoint_scanner.storage.db import (
+from website_security_posture_scanner.storage.db import (
     CURRENT_SCHEMA_VERSION,
     create_sqlite_engine,
     init_db,
     run_read_tx,
     run_write_tx,
 )
-from cehpoint_scanner.storage.models import (
+from website_security_posture_scanner.storage.models import (
     ABORT_REASONS,
     BATCH_ITEM_STATUSES,
     BATCH_STATUSES,
@@ -69,12 +69,12 @@ from cehpoint_scanner.storage.models import (
     SiteRecord,
     UTCDateTime,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     OwnershipChallengeRepository,
     OwnershipChallengeView,
     compute_ownership_token_hash,
 )
-from cehpoint_scanner.storage.sanitization import (
+from website_security_posture_scanner.storage.sanitization import (
     PersistenceValidationError,
     sanitize_controlled_text,
     sanitize_persisted_origin,
@@ -85,7 +85,7 @@ from cehpoint_scanner.storage.sanitization import (
     validate_check_result_for_persistence,
     validate_sanitized_finding,
 )
-from cehpoint_scanner.storage.schedule_repository import (
+from website_security_posture_scanner.storage.schedule_repository import (
     ClaimedNotification,
     ClaimedSchedule,
     NotificationView,

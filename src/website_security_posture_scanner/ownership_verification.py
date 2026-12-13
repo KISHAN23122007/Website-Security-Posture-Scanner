@@ -17,7 +17,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     DNSValidationError,
     RedirectValidationError,
     ResponseSizeLimitError,
@@ -26,8 +26,8 @@ from cehpoint_scanner.safe_transport import (
     TransportConfig,
     safe_request,
 )
-from cehpoint_scanner.storage.models import CHALLENGE_METHODS
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.models import CHALLENGE_METHODS
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     InvalidStateTransitionError,
     OwnershipChallengeRepository,
@@ -36,7 +36,7 @@ from cehpoint_scanner.storage.repository import (
     SiteView,
     compute_ownership_token_hash,
 )
-from cehpoint_scanner.target_safety import TargetValidationError, normalize_origin
+from website_security_posture_scanner.target_safety import TargetValidationError, normalize_origin
 
 DNS_TXT_RECORD_PREFIX = "_cehpoint-verification"
 FILE_TOKEN_WELL_KNOWN_PATH = "/.well-known/cehpoint-verification.txt"

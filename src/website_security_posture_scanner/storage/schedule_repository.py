@@ -12,8 +12,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from cehpoint_scanner.storage.db import run_read_tx, run_write_tx
-from cehpoint_scanner.storage.models import (
+from website_security_posture_scanner.storage.db import run_read_tx, run_write_tx
+from website_security_posture_scanner.storage.models import (
     CHECK_STATUS_VALUES,
     DEFAULT_NOTIFICATION_LEASE_SECONDS,
     DEFAULT_SCHEDULE_LEASE_SECONDS,
@@ -37,12 +37,12 @@ from cehpoint_scanner.storage.models import (
     ScanScheduleRecord,
     SiteRecord,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     EntityNotFoundError,
     InvalidStateTransitionError,
     RepositoryError,
 )
-from cehpoint_scanner.storage.sanitization import sanitize_controlled_text
+from website_security_posture_scanner.storage.sanitization import sanitize_controlled_text
 
 _ = (CHECK_STATUS_VALUES,)
 

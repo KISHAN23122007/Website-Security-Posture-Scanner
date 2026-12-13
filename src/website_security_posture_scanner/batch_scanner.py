@@ -12,15 +12,15 @@ import time
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
-from cehpoint_scanner.scan_engine import ScanExecutionService, ScanProfile
-from cehpoint_scanner.storage.batch_repository import (
+from website_security_posture_scanner.scan_engine import ScanExecutionService, ScanProfile
+from website_security_posture_scanner.storage.batch_repository import (
     MAX_BATCH_SITES,
     ScanBatchItemView,
     ScanBatchRepository,
     ScanBatchView,
 )
-from cehpoint_scanner.storage.models import MAX_BATCH_WORKERS
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.models import MAX_BATCH_WORKERS
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     EntityNotFoundError,
     InvalidStateTransitionError,

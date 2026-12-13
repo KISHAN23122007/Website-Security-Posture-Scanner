@@ -16,8 +16,8 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from cehpoint_scanner.checks import CheckCatalogSpec, REGISTERED_CHECK_SPECS
-from cehpoint_scanner.storage.models import (
+from website_security_posture_scanner.checks import CheckCatalogSpec, REGISTERED_CHECK_SPECS
+from website_security_posture_scanner.storage.models import (
     NOTIFICATION_TRIGGER_NAMES,
     OWNERSHIP_CHALLENGE_TRIGGER_NAMES,
     SCAN_SCHEDULE_TRIGGER_NAMES,

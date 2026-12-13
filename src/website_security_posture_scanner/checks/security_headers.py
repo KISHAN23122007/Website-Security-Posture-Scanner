@@ -21,7 +21,7 @@ from urllib.parse import urlsplit
 
 import httpx
 
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -29,7 +29,7 @@ from cehpoint_scanner.checks.models import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     DNSValidationError,
     RedirectValidationError,
     ResponseSizeLimitError,
@@ -38,7 +38,7 @@ from cehpoint_scanner.safe_transport import (
     TransportConfig,
     safe_request,
 )
-from cehpoint_scanner.target_safety import TargetValidationError, validate_target_url
+from website_security_posture_scanner.target_safety import TargetValidationError, validate_target_url
 
 CHECK_ID = "security_headers"
 

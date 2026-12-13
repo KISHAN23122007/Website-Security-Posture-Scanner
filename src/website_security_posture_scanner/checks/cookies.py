@@ -5,7 +5,7 @@ Evaluates ``Set-Cookie`` and ``Set-Cookie2`` response headers for ``Secure``,
 sensitivity, without ever storing or returning cookie values.
 
 Pure evaluation lives in :func:`evaluate_cookies`; network fetching using
-:class:`~cehpoint_scanner.safe_transport.SafeHTTPTransport` and per-hop redirect
+:class:`~website_security_posture_scanner.safe_transport.SafeHTTPTransport` and per-hop redirect
 validation lives in :func:`check_cookies`.
 """
 
@@ -19,7 +19,7 @@ from urllib.parse import urljoin
 
 import httpx
 
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -27,7 +27,7 @@ from cehpoint_scanner.checks.models import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     DNSValidationError,
     REDIRECT_STATUS_CODES,
     RedirectValidationError,
@@ -38,7 +38,7 @@ from cehpoint_scanner.safe_transport import (
     TransportConfig,
     resolve_and_validate_target,
 )
-from cehpoint_scanner.target_safety import TargetValidationError, validate_target_url
+from website_security_posture_scanner.target_safety import TargetValidationError, validate_target_url
 
 CHECK_ID = "cookies"
 
