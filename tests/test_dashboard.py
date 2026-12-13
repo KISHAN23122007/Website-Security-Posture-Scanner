@@ -610,5 +610,5 @@ def test_dashboard_phase2_defect_correction_assets_and_docs() -> None:
     # Documentation: local-operator & trusted local-lab startup
     readme_text = (_REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "trusted_local_lab_origins" in readme_text
-    assert "CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS" in readme_text
+    assert "WSPS_TRUSTED_LOCAL_LAB_ORIGINS" in readme_text
     assert "uvicorn website_security_posture_scanner.main:app" in readme_text

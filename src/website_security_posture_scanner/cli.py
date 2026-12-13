@@ -7,7 +7,6 @@ from collections.abc import Callable, Mapping, Sequence
 from datetime import datetime
 import json
 import math
-import os
 from pathlib import Path
 import signal
 import sqlite3
@@ -17,6 +16,7 @@ from typing import Any, NoReturn, TextIO
 
 from sqlalchemy.exc import SQLAlchemyError
 
+from website_security_posture_scanner._compat import get_env
 from website_security_posture_scanner import __version__
 from website_security_posture_scanner.batch_scanner import (
     BatchExecutionConfig,
@@ -66,8 +66,8 @@ from website_security_posture_scanner.storage.repository import (
 )
 from website_security_posture_scanner.target_safety import TargetValidationError
 
-DATABASE_URL_ENV_VAR = "CEHPOINT_DATABASE_URL"
-TRUSTED_LOCAL_LAB_ENV_VAR = "CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS"
+DATABASE_URL_ENV_VAR = "WSPS_DATABASE_URL"
+TRUSTED_LOCAL_LAB_ENV_VAR = "WSPS_TRUSTED_LOCAL_LAB_ORIGINS"
 
 EXIT_CLEAN = 0
 EXIT_FINDINGS = 1
@@ -177,7 +177,7 @@ def _build_parser() -> _StrictArgumentParser:
         metavar="ORIGIN",
         help=(
             "Explicitly trusted local-lab origin (repeatable; site must still be registered "
-            "as local-lab; defaults also include CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS)."
+            "as local-lab; defaults also include WSPS_TRUSTED_LOCAL_LAB_ORIGINS)."
         ),
     )
     common.add_argument(
@@ -303,7 +303,7 @@ def _build_parser() -> _StrictArgumentParser:
 def _resolve_database_url(raw_value: str | None) -> str:
     candidate = raw_value.strip() if isinstance(raw_value, str) else ""
     if not candidate:
-        candidate = os.environ.get(DATABASE_URL_ENV_VAR, "").strip()
+        candidate = get_env(DATABASE_URL_ENV_VAR, "").strip()
     if not candidate:
         raise ValueError(
             f"Database path or sqlite URL is required via --db or {DATABASE_URL_ENV_VAR}."
@@ -319,7 +319,7 @@ def _resolve_database_url(raw_value: str | None) -> str:
 
 
 def _resolve_trusted_local_labs(explicit: Sequence[str] | None) -> tuple[str, ...]:
-    env_raw = os.environ.get(TRUSTED_LOCAL_LAB_ENV_VAR, "")
+    env_raw = get_env(TRUSTED_LOCAL_LAB_ENV_VAR, "")
     env_items = [item.strip() for item in env_raw.split(",") if item.strip()]
     cli_items = [item.strip() for item in (explicit or ()) if item.strip()]
     combined = tuple(dict.fromkeys([*env_items, *cli_items]))

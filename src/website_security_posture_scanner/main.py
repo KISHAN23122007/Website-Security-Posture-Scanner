@@ -6,7 +6,6 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 import ipaddress
-import os
 from pathlib import Path
 import struct
 import threading
@@ -19,6 +18,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictInt
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
 
+from website_security_posture_scanner._compat import get_env
 from website_security_posture_scanner import __version__
 from website_security_posture_scanner.batch_scanner import (
     BatchExecutionConfig,
@@ -108,7 +108,7 @@ from website_security_posture_scanner.storage.repository import (
 from website_security_posture_scanner.target_safety import TargetValidationError
 
 APP_TITLE = "Website Security Assessment Platform"
-DATABASE_URL_ENV_VAR = "CEHPOINT_DATABASE_URL"
+DATABASE_URL_ENV_VAR = "WSPS_DATABASE_URL"
 _DASHBOARD_DIR = Path(__file__).resolve().parent / "dashboard"
 _DASHBOARD_INDEX_PATH = _DASHBOARD_DIR / "index.html"
 _DASHBOARD_CSP = (
@@ -735,7 +735,7 @@ class _ScannerServices:
 
 
 class _RuntimeState:
-    """Thread-safe holder enabling lazy initialization from CEHPOINT_DATABASE_URL."""
+    """Thread-safe holder enabling lazy initialization from WSPS_DATABASE_URL."""
 
     def __init__(
         self,
@@ -836,7 +836,7 @@ class _RuntimeState:
         with self._lock:
             if self._services is not None:
                 return self._services
-            resolved_url = self._explicit_database_url or os.environ.get(DATABASE_URL_ENV_VAR)
+            resolved_url = self._explicit_database_url or get_env(DATABASE_URL_ENV_VAR)
             if not resolved_url:
                 raise HTTPException(
                     status_code=503,
@@ -1499,7 +1499,7 @@ def create_app(
     effective_policy = policy if policy is not None else ScannerPolicyConfig(
         trusted_local_lab_origins=tuple(
             item.strip()
-            for item in os.environ.get("CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS", "").split(",")
+            for item in get_env("WSPS_TRUSTED_LOCAL_LAB_ORIGINS", "").split(",")
             if item.strip()
         )
     )

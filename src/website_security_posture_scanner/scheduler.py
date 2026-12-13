@@ -7,11 +7,11 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email.message import EmailMessage
 import math
-import os
 import re
 import smtplib
 import threading
 
+from website_security_posture_scanner._compat import get_env
 from website_security_posture_scanner.scan_engine import (
     ScanExecutionOutcome,
     ScanExecutionService,
@@ -129,33 +129,33 @@ class SMTPNotificationConfig:
 
     @classmethod
     def from_env(cls) -> "SMTPNotificationConfig":
-        """Build SMTP configuration from CEHPOINT_* environment variables."""
-        enabled_raw = os.environ.get("CEHPOINT_SMTP_ENABLED", "1").strip().lower()
+        """Build SMTP configuration from WSPS_* environment variables."""
+        enabled_raw = get_env("WSPS_SMTP_ENABLED", "1").strip().lower()
         enabled = enabled_raw not in {"0", "false", "no", "off"}
-        starttls_raw = os.environ.get("CEHPOINT_SMTP_STARTTLS", "0").strip().lower()
+        starttls_raw = get_env("WSPS_SMTP_STARTTLS", "0").strip().lower()
         use_starttls = starttls_raw in {"1", "true", "yes", "on"}
-        host = os.environ.get("CEHPOINT_SMTP_HOST", "127.0.0.1").strip() or "127.0.0.1"
-        port = int(os.environ.get("CEHPOINT_SMTP_PORT", "1025"))
-        timeout_seconds = float(os.environ.get("CEHPOINT_SMTP_TIMEOUT", "5.0"))
+        host = get_env("WSPS_SMTP_HOST", "127.0.0.1").strip() or "127.0.0.1"
+        port = int(get_env("WSPS_SMTP_PORT", "1025"))
+        timeout_seconds = float(get_env("WSPS_SMTP_TIMEOUT", "5.0"))
         sender = (
-            os.environ.get("CEHPOINT_SMTP_SENDER", "scanner@cehpoint.local").strip()
+            get_env("WSPS_SMTP_SENDER", "scanner@cehpoint.local").strip()
             or "scanner@cehpoint.local"
         )
         recipient = (
-            os.environ.get(
-                "CEHPOINT_ALERT_RECIPIENT", "security-alerts@cehpoint.local"
+            get_env(
+                "WSPS_ALERT_RECIPIENT", "security-alerts@cehpoint.local"
             ).strip()
             or "security-alerts@cehpoint.local"
         )
-        username = os.environ.get("CEHPOINT_SMTP_USERNAME") or None
-        password = os.environ.get("CEHPOINT_SMTP_PASSWORD") or None
-        max_attempts = int(os.environ.get("CEHPOINT_NOTIFICATION_MAX_ATTEMPTS", "3"))
+        username = get_env("WSPS_SMTP_USERNAME") or None
+        password = get_env("WSPS_SMTP_PASSWORD") or None
+        max_attempts = int(get_env("WSPS_NOTIFICATION_MAX_ATTEMPTS", "3"))
         retry_backoff = float(
-            os.environ.get("CEHPOINT_NOTIFICATION_RETRY_BACKOFF_SECONDS", "60.0")
+            get_env("WSPS_NOTIFICATION_RETRY_BACKOFF_SECONDS", "60.0")
         )
         lease_seconds = float(
-            os.environ.get(
-                "CEHPOINT_NOTIFICATION_LEASE_SECONDS",
+            get_env(
+                "WSPS_NOTIFICATION_LEASE_SECONDS",
                 str(DEFAULT_NOTIFICATION_LEASE_SECONDS),
             )
         )

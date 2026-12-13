@@ -29,20 +29,20 @@ _EXPECTED_DASHBOARD_ASSETS = frozenset(
 )
 _SUPPORTED_ENV_VARS = frozenset(
     {
-        "CEHPOINT_DATABASE_URL",
-        "CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS",
-        "CEHPOINT_SMTP_ENABLED",
-        "CEHPOINT_SMTP_HOST",
-        "CEHPOINT_SMTP_PORT",
-        "CEHPOINT_SMTP_STARTTLS",
-        "CEHPOINT_SMTP_TIMEOUT",
-        "CEHPOINT_SMTP_SENDER",
-        "CEHPOINT_ALERT_RECIPIENT",
-        "CEHPOINT_SMTP_USERNAME",
-        "CEHPOINT_SMTP_PASSWORD",
-        "CEHPOINT_NOTIFICATION_MAX_ATTEMPTS",
-        "CEHPOINT_NOTIFICATION_RETRY_BACKOFF_SECONDS",
-        "CEHPOINT_NOTIFICATION_LEASE_SECONDS",
+        "WSPS_DATABASE_URL",
+        "WSPS_TRUSTED_LOCAL_LAB_ORIGINS",
+        "WSPS_SMTP_ENABLED",
+        "WSPS_SMTP_HOST",
+        "WSPS_SMTP_PORT",
+        "WSPS_SMTP_STARTTLS",
+        "WSPS_SMTP_TIMEOUT",
+        "WSPS_SMTP_SENDER",
+        "WSPS_ALERT_RECIPIENT",
+        "WSPS_SMTP_USERNAME",
+        "WSPS_SMTP_PASSWORD",
+        "WSPS_NOTIFICATION_MAX_ATTEMPTS",
+        "WSPS_NOTIFICATION_RETRY_BACKOFF_SECONDS",
+        "WSPS_NOTIFICATION_LEASE_SECONDS",
     }
 )
 
@@ -138,13 +138,13 @@ def test_env_example_contains_supported_placeholder_vars_only() -> None:
         parsed[key] = value.strip()
 
     assert set(parsed.keys()) == _SUPPORTED_ENV_VARS
-    assert parsed["CEHPOINT_SMTP_USERNAME"] == ""
-    assert parsed["CEHPOINT_SMTP_PASSWORD"] == ""
-    assert parsed["CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS"] == ""
-    assert parsed["CEHPOINT_DATABASE_URL"].startswith("sqlite:///")
-    assert parsed["CEHPOINT_SMTP_HOST"] == "127.0.0.1"
-    assert parsed["CEHPOINT_SMTP_SENDER"].endswith("@cehpoint.local")
-    assert parsed["CEHPOINT_ALERT_RECIPIENT"].endswith("@cehpoint.local")
+    assert parsed["WSPS_SMTP_USERNAME"] == ""
+    assert parsed["WSPS_SMTP_PASSWORD"] == ""
+    assert parsed["WSPS_TRUSTED_LOCAL_LAB_ORIGINS"] == ""
+    assert parsed["WSPS_DATABASE_URL"].startswith("sqlite:///")
+    assert parsed["WSPS_SMTP_HOST"] == "127.0.0.1"
+    assert parsed["WSPS_SMTP_SENDER"].endswith("@cehpoint.local")
+    assert parsed["WSPS_ALERT_RECIPIENT"].endswith("@cehpoint.local")
     assert "Bearer" not in content
     assert "BEGIN PRIVATE KEY" not in content
     assert "cehpoint-verify-" not in content

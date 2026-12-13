@@ -236,13 +236,13 @@ Important areas include:
 Example local database configuration:
 
 ```bash
-export CEHPOINT_DATABASE_URL="sqlite:///./development.db"
+export WSPS_DATABASE_URL="sqlite:///./development.db"
 ```
 
 PowerShell:
 
 ```powershell
-$env:CEHPOINT_DATABASE_URL = "sqlite:///./development.db"
+$env:WSPS_DATABASE_URL = "sqlite:///./development.db"
 ```
 
 Use the application's existing database initialization and migration mechanisms. Do not manually change schema versions or delete database records to make a test pass.

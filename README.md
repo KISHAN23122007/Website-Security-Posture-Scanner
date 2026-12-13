@@ -149,7 +149,7 @@ After installing the project, activate the virtual environment and run the follo
 
 ```bash
 source .venv/bin/activate
-export CEHPOINT_DATABASE_URL="sqlite:///./cehpoint_scanner.db"
+export WSPS_DATABASE_URL="sqlite:///./cehpoint_scanner.db"
 uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
 ```
 
@@ -157,7 +157,7 @@ uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-$env:CEHPOINT_DATABASE_URL = "sqlite:///./cehpoint_scanner.db"
+$env:WSPS_DATABASE_URL = "sqlite:///./cehpoint_scanner.db"
 uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
 ```
 
@@ -177,23 +177,23 @@ The application reads configuration from environment variables. Creating an `.en
 
 ### Database configuration
 
-The `CEHPOINT_DATABASE_URL` variable selects the database connection.
+The `WSPS_DATABASE_URL` variable selects the database connection.
 
 Example using SQLite:
 
 ```bash
-export CEHPOINT_DATABASE_URL="sqlite:///./cehpoint_scanner.db"
+export WSPS_DATABASE_URL="sqlite:///./cehpoint_scanner.db"
 ```
 
 PowerShell:
 
 ```powershell
-$env:CEHPOINT_DATABASE_URL = "sqlite:///./cehpoint_scanner.db"
+$env:WSPS_DATABASE_URL = "sqlite:///./cehpoint_scanner.db"
 ```
 
 ### Trusted local demonstration origins
 
-The `CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS` setting controls explicitly approved local lab origins. Use only the origins intended for your authorized local demonstration.
+The `WSPS_TRUSTED_LOCAL_LAB_ORIGINS` setting controls explicitly approved local lab origins. Use only the origins intended for your authorized local demonstration.
 
 Do not add arbitrary external websites or private network destinations to bypass target-safety restrictions.
 
