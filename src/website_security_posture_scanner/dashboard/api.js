@@ -1,7 +1,7 @@
 "use strict";
 
 /**
- * Same-origin FastAPI client for the Cehpoint Security Posture Dashboard.
+ * Same-origin FastAPI client for the Security Posture Dashboard.
  * Never attaches forwarding headers or stores tokens in browser storage.
  */
 

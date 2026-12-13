@@ -216,7 +216,7 @@ def test_clean_and_vulnerable_printable_scan_reports(tmp_path) -> None:
     site_id = client.post(
         "/api/sites",
         json={
-            "name": "Cehpoint Client Portal",
+            "name": "Example Client Portal",
             "target_url": "http://localhost:8081/",
             "request_local_lab": True,
         },
@@ -239,7 +239,7 @@ def test_clean_and_vulnerable_printable_scan_reports(tmp_path) -> None:
     assert "@media print" in clean_html
     assert "@page" in clean_html
     assert "Save as PDF" in clean_html
-    assert "Cehpoint Client Portal" in clean_html
+    assert "Example Client Portal" in clean_html
     assert f"#{clean_scan_id}" in clean_html
     assert "2026-12-08 10:00:00 UTC" in clean_html
     assert "100/100" in clean_html
@@ -328,7 +328,7 @@ def test_html_injection_and_secret_path_redaction_in_report(tmp_path) -> None:
             error_code="probe_error",
             error_message=(
                 "<script>alert('xss')</script> <svg onload=alert(1)> "
-                "password=supersecretpw Bearer deadbeef123 cehpoint-verify=toksecret "
+                "password=supersecretpw Bearer deadbeef123 wsps-verify=toksecret "
                 "sqlite:///home/kishan/app.db "
                 "/home/kishan/Projects/secret.txt cookie=session123"
             ),
@@ -479,7 +479,7 @@ def test_report_redacts_auth_headers_json_secrets_tokens_and_cookies_while_prese
         '"credentials": "user:json_cred_777"} | '
         "Cookie: JSESSIONID=java_sess_888; PHPSESSID=php_sess_999 | "
         "Set-Cookie: sid=set_cookie_000; HttpOnly | "
-        "session_id=explicit_sess_121 sqlite:///var/lib/cehpoint/scanner.db "
+        "session_id=explicit_sess_121 sqlite:///var/lib/wsps/scanner.db "
         "/home/operator/.ssh/id_rsa <b>escaped</b>"
     )
     synthetic_scan = ScanView(
@@ -598,7 +598,7 @@ def test_report_redacts_auth_headers_json_secrets_tokens_and_cookies_while_prese
         "ev_tok_secret",
         "ev_bearer_secret",
         "ev_cookie_secret",
-        "/var/lib/cehpoint/scanner.db",
+        "/var/lib/wsps/scanner.db",
         "/home/operator/.ssh/id_rsa",
     )
     for secret in forbidden_secrets:

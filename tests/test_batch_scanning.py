@@ -338,7 +338,7 @@ def _build_genuine_v3_db(db_file: Path, *, pending_salt: str, pending_hash: str)
             ) VALUES
                 (
                     1, 1, 'dns_txt', 'pending', 'https://v3.example.com',
-                    'v3.example.com', '_cehpoint-verification.v3.example.com',
+                    'v3.example.com', '_wsps-verification.v3.example.com',
                     '{"a" * 32}', '{"b" * 64}',
                     0, 5, '[]', NULL,
                     '2026-12-07T10:01:00.000000Z', '2026-12-07T10:16:00.000000Z',
@@ -346,7 +346,7 @@ def _build_genuine_v3_db(db_file: Path, *, pending_salt: str, pending_hash: str)
                 ),
                 (
                     2, 2, 'dns_txt', 'pending', 'https://pending-v3.example.com',
-                    'pending-v3.example.com', '_cehpoint-verification.pending-v3.example.com',
+                    'pending-v3.example.com', '_wsps-verification.pending-v3.example.com',
                     '{pending_salt}', '{pending_hash}',
                     0, 5, '[]', NULL,
                     '2026-12-07T10:02:00.000000Z', '2026-12-07T10:30:00.000000Z',

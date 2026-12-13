@@ -38,9 +38,16 @@ from website_security_posture_scanner.storage.repository import (
 )
 from website_security_posture_scanner.target_safety import TargetValidationError, normalize_origin
 
-DNS_TXT_RECORD_PREFIX = "_cehpoint-verification"
-FILE_TOKEN_WELL_KNOWN_PATH = "/.well-known/cehpoint-verification.txt"
-TOKEN_PREFIX = "cehpoint-verify-"
+DNS_TXT_RECORD_PREFIX = "_wsps-verification"
+FILE_TOKEN_WELL_KNOWN_PATH = "/.well-known/wsps-verification.txt"
+TOKEN_PREFIX = "wsps-verify-"
+
+# Transitional compatibility: challenges issued before the project rename store the
+# previous DNS/file locations (immutable once issued) and tokens with the previous
+# prefix. They remain verifiable. New challenges always use the identifiers above.
+LEGACY_DNS_TXT_RECORD_PREFIX = "_cehpoint-verification"
+LEGACY_FILE_TOKEN_WELL_KNOWN_PATH = "/.well-known/cehpoint-verification.txt"
+LEGACY_TOKEN_PREFIX = "cehpoint-verify-"
 
 DEFAULT_CHALLENGE_TTL_SECONDS = 900
 DEFAULT_MAX_ATTEMPTS = 5
@@ -174,6 +181,23 @@ def _is_ip_literal(hostname: str) -> bool:
         return True
     except ValueError:
         return False
+
+
+def _accepted_verification_locations(
+    *,
+    target_origin: str,
+    hostname: str,
+    method: str,
+) -> tuple[str, ...]:
+    """Return the current canonical location followed by the legacy-form location."""
+    current = expected_verification_location(
+        target_origin=target_origin, hostname=hostname, method=method
+    )
+    if method == "dns_txt":
+        legacy = f"{LEGACY_DNS_TXT_RECORD_PREFIX}.{hostname.lower()}"
+    else:
+        legacy = f"{normalize_origin(target_origin)}{LEGACY_FILE_TOKEN_WELL_KNOWN_PATH}"
+    return (current, legacy)
 
 
 def expected_verification_location(
@@ -602,7 +626,7 @@ def _extract_http_token_candidates(
     *,
     max_lines: int = DEFAULT_HTTP_MAX_CANDIDATE_LINES,
 ) -> ProbeOutcome:
-    """Validate `.well-known/cehpoint-verification.txt` HTTP response and extract lines."""
+    """Validate the `.well-known/wsps-verification.txt` HTTP response and extract lines."""
     if response.status_code != 200:
         return ProbeOutcome(error_code="http_unexpected_status")
 
@@ -780,17 +804,16 @@ class OwnershipVerificationService:
             )
 
         try:
-            canonical_expected = expected_verification_location(
+            accepted_locations = _accepted_verification_locations(
                 target_origin=claimed.target_origin_snapshot,
                 hostname=claimed.expected_hostname_snapshot,
                 method=claimed.method,
             )
         except (InvalidStateTransitionError, TargetValidationError):
-            canonical_expected = None
+            accepted_locations = ()
 
         if (
-            canonical_expected is None
-            or claimed.expected_location != canonical_expected
+            claimed.expected_location not in accepted_locations
             or self._challenge_repo.policy.is_trusted_local_lab_origin(
                 claimed.target_origin_snapshot
             )
@@ -870,6 +893,9 @@ __all__ = [
     "OwnershipVerificationService",
     "ProbeOutcome",
     "TOKEN_PREFIX",
+    "LEGACY_DNS_TXT_RECORD_PREFIX",
+    "LEGACY_FILE_TOKEN_WELL_KNOWN_PATH",
+    "LEGACY_TOKEN_PREFIX",
     "VerificationAttemptOutcome",
     "build_verification_transport_config",
     "expected_verification_location",

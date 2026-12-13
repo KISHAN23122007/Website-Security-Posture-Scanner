@@ -31,7 +31,7 @@ _SEVERITY_LABELS: dict[str, str] = {
     "informational": "Informational",
 }
 _USERINFO_URL_RE = re.compile(r"(https?://)[^/@\s\"'<>]+@")
-_VERIFY_TOKEN_RE = re.compile(r"cehpoint-verify=[^\s,;\"'<>]+", re.IGNORECASE)
+_VERIFY_TOKEN_RE = re.compile(r"(?:wsps|cehpoint)-verify=[^\s,;\"'<>]+", re.IGNORECASE)
 _SECRET_KEY_PATTERN = (
     r"(?:password|passwd|pwd|[a-z0-9_-]*secret|[a-z0-9_-]*token|"
     r"api[-_]?key|apikey|private[-_]?key|access[-_]?key|"
@@ -138,7 +138,7 @@ def redact_report_text(value: str, *, max_length: int = 2000) -> str:
     """Scrub secrets, auth headers, tokens, credentials, cookies, and paths from report text."""
     cleaned = _CONTROL_CHARS_RE.sub(" ", str(value))
     cleaned = _USERINFO_URL_RE.sub(r"\1[REDACTED]@", cleaned)
-    cleaned = _VERIFY_TOKEN_RE.sub("cehpoint-verify=[REDACTED]", cleaned)
+    cleaned = _VERIFY_TOKEN_RE.sub("wsps-verify=[REDACTED]", cleaned)
     cleaned = _QUOTED_JSON_SECRET_RE.sub(r"\1\2[REDACTED]\2", cleaned)
     cleaned = _AUTH_HEADER_RE.sub(r"\1\2 [REDACTED]", cleaned)
     cleaned = _BEARER_RE.sub("Bearer [REDACTED]", cleaned)
@@ -887,7 +887,7 @@ def render_printable_scan_report_html(report: PrintableReportData) -> str:
 
     <header class="report-header">
       <div>
-        <div class="brand-tag">Cehpoint Website Security Posture Scanner</div>
+        <div class="brand-tag">Website Security Posture Scanner</div>
         <h1>{_esc(report.report_title)}</h1>
       </div>
       <div class="header-meta">

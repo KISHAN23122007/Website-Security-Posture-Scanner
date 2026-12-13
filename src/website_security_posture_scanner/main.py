@@ -10,6 +10,7 @@ from pathlib import Path
 import struct
 import threading
 from typing import Any, Literal
+from urllib.parse import urlsplit
 import zlib
 
 from fastapi import APIRouter, Depends, FastAPI, HTTPException, Path as FastAPIPath, Query, Request, Response
@@ -32,8 +33,6 @@ from website_security_posture_scanner.ownership_verification import (
     DEFAULT_MAX_CHALLENGES_PER_WINDOW,
     DEFAULT_WINDOW_SECONDS,
     DNSResolverConfig,
-    DNS_TXT_RECORD_PREFIX,
-    FILE_TOKEN_WELL_KNOWN_PATH,
     OwnershipVerificationService,
     VerificationAttemptOutcome,
 )
@@ -913,7 +912,7 @@ def _build_instructions(challenge: OwnershipChallengeView) -> ChallengeInstructi
             dns_record_name=challenge.expected_location,
             expected_token_location_note=(
                 f"Publish the exact token as a TXT record under "
-                f"{DNS_TXT_RECORD_PREFIX}.{challenge.expected_hostname_snapshot}."
+                f"{challenge.expected_location}."
             ),
         )
     return ChallengeInstructionsResponse(
@@ -925,7 +924,8 @@ def _build_instructions(challenge: OwnershipChallengeView) -> ChallengeInstructi
         http_url=challenge.expected_location,
         http_content_type="text/plain",
         expected_token_location_note=(
-            f"Host the exact token on a line by itself at {FILE_TOKEN_WELL_KNOWN_PATH} "
+            f"Host the exact token on a line by itself at "
+            f"{urlsplit(challenge.expected_location).path} "
             "without HTTP redirects."
         ),
     )

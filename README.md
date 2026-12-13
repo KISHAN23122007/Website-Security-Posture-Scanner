@@ -149,7 +149,7 @@ After installing the project, activate the virtual environment and run the follo
 
 ```bash
 source .venv/bin/activate
-export WSPS_DATABASE_URL="sqlite:///./cehpoint_scanner.db"
+export WSPS_DATABASE_URL="sqlite:///./posture_scanner.db"
 uvicorn --factory wsps_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
 ```
 
@@ -157,7 +157,7 @@ uvicorn --factory wsps_demo_factory:create_local_lab_app --host 127.0.0.1 --port
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-$env:WSPS_DATABASE_URL = "sqlite:///./cehpoint_scanner.db"
+$env:WSPS_DATABASE_URL = "sqlite:///./posture_scanner.db"
 uvicorn --factory wsps_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
 ```
 
@@ -182,13 +182,13 @@ The `WSPS_DATABASE_URL` variable selects the database connection.
 Example using SQLite:
 
 ```bash
-export WSPS_DATABASE_URL="sqlite:///./cehpoint_scanner.db"
+export WSPS_DATABASE_URL="sqlite:///./posture_scanner.db"
 ```
 
 PowerShell:
 
 ```powershell
-$env:WSPS_DATABASE_URL = "sqlite:///./cehpoint_scanner.db"
+$env:WSPS_DATABASE_URL = "sqlite:///./posture_scanner.db"
 ```
 
 ### Trusted local demonstration origins

@@ -464,7 +464,7 @@ function initDashboard() {
       resetChartAnimationSignatures();
     }
     renderCurrentView();
-    document.title = `${pageTitleEl.textContent || "Overview"} · Cehpoint Posture Console`;
+    document.title = `${pageTitleEl.textContent || "Overview"} · Posture Console`;
     if (hasActivatedView) {
       pageTitleEl.focus({ preventScroll: true });
     }

@@ -58,7 +58,7 @@ _SEVERITY_RANK: dict[str, int] = {
     "informational": 1,
 }
 _USERINFO_URL_RE = re.compile(r"(https?://)[^/@\s]+@")
-_VERIFY_TOKEN_RE = re.compile(r"cehpoint-verify=[^\s,;]+", re.IGNORECASE)
+_VERIFY_TOKEN_RE = re.compile(r"(?:wsps|cehpoint)-verify=[^\s,;]+", re.IGNORECASE)
 _BEARER_RE = re.compile(r"\bBearer\s+[A-Za-z0-9._\-+=]+", re.IGNORECASE)
 _HEADER_LINE_BREAK_RE = re.compile(r"[\r\n\x00]+")
 
@@ -74,8 +74,8 @@ class SMTPNotificationConfig:
     port: int = 1025
     use_starttls: bool = False
     timeout_seconds: float = 5.0
-    sender: str = "scanner@cehpoint.local"
-    default_recipient: str = "security-alerts@cehpoint.local"
+    sender: str = "scanner@posture-scanner.local"
+    default_recipient: str = "security-alerts@posture-scanner.local"
     username: str | None = None
     password: str | None = field(default=None, repr=False)
     max_attempts: int = 3
@@ -138,14 +138,14 @@ class SMTPNotificationConfig:
         port = int(get_env("WSPS_SMTP_PORT", "1025"))
         timeout_seconds = float(get_env("WSPS_SMTP_TIMEOUT", "5.0"))
         sender = (
-            get_env("WSPS_SMTP_SENDER", "scanner@cehpoint.local").strip()
-            or "scanner@cehpoint.local"
+            get_env("WSPS_SMTP_SENDER", "scanner@posture-scanner.local").strip()
+            or "scanner@posture-scanner.local"
         )
         recipient = (
             get_env(
-                "WSPS_ALERT_RECIPIENT", "security-alerts@cehpoint.local"
+                "WSPS_ALERT_RECIPIENT", "security-alerts@posture-scanner.local"
             ).strip()
-            or "security-alerts@cehpoint.local"
+            or "security-alerts@posture-scanner.local"
         )
         username = get_env("WSPS_SMTP_USERNAME") or None
         password = get_env("WSPS_SMTP_PASSWORD") or None
@@ -246,7 +246,7 @@ def redact_secret_text(
     if config is not None and config.password:
         text = text.replace(config.password, "[REDACTED]")
     text = _USERINFO_URL_RE.sub(r"\1[REDACTED]@", text)
-    text = _VERIFY_TOKEN_RE.sub("cehpoint-verify=[REDACTED]", text)
+    text = _VERIFY_TOKEN_RE.sub("wsps-verify=[REDACTED]", text)
     text = _BEARER_RE.sub("Bearer [REDACTED]", text)
     return text
 
@@ -293,7 +293,7 @@ def _build_alert_message(
         max_len=300,
     )
     raw_subject = _strip_header_breaks(
-        f"[Cehpoint Alert][{observation.severity.upper()}] "
+        f"[WSPS Alert][{observation.severity.upper()}] "
         f"{event_label}: {safe_title} ({safe_site_name})"
     )
     subject = _bounded_controlled_text(raw_subject, field_name="subject", max_len=200)
@@ -343,9 +343,9 @@ def _default_smtp_send(
     message["From"] = _strip_header_breaks(config.sender)
     message["To"] = _strip_header_breaks(notification.recipient)
     message["Subject"] = _strip_header_breaks(notification.subject)
-    message["X-Cehpoint-Notification-Id"] = str(notification.id)
-    message["X-Cehpoint-Site-Id"] = str(notification.site_id)
-    message["X-Cehpoint-Reporting-Day"] = notification.reporting_day_utc
+    message["X-WSPS-Notification-Id"] = str(notification.id)
+    message["X-WSPS-Site-Id"] = str(notification.site_id)
+    message["X-WSPS-Reporting-Day"] = notification.reporting_day_utc
     message.set_content(notification.body_text)
 
     with smtplib.SMTP(

@@ -1,4 +1,4 @@
-"""Command-line interface and CI exit codes for Cehpoint Website Security Posture Scanner."""
+"""Command-line interface and CI exit codes for Website Security Posture Scanner."""
 
 from __future__ import annotations
 
@@ -708,7 +708,7 @@ def run_cli(
     stop_event: threading.Event | None = None,
     now_fn: Callable[[], datetime] | None = None,
 ) -> int:
-    """Execute the Cehpoint CLI and return deterministic CI exit code 0, 1, or 2."""
+    """Execute the CLI and return deterministic CI exit code 0, 1, or 2."""
     out = sys.stdout if stdout is None else stdout
     err = sys.stderr if stderr is None else stderr
     raw_args = list(sys.argv[1:] if argv is None else argv)

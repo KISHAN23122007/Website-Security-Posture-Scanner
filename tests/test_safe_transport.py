@@ -89,7 +89,7 @@ def _generate_test_certs(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.
             "-days",
             "1",
             "-subj",
-            "/CN=Cehpoint Test CA",
+            "/CN=WSPS Test CA",
             "-addext",
             "basicConstraints=critical,CA:TRUE",
             "-addext",

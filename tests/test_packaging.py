@@ -143,8 +143,8 @@ def test_env_example_contains_supported_placeholder_vars_only() -> None:
     assert parsed["WSPS_TRUSTED_LOCAL_LAB_ORIGINS"] == ""
     assert parsed["WSPS_DATABASE_URL"].startswith("sqlite:///")
     assert parsed["WSPS_SMTP_HOST"] == "127.0.0.1"
-    assert parsed["WSPS_SMTP_SENDER"].endswith("@cehpoint.local")
-    assert parsed["WSPS_ALERT_RECIPIENT"].endswith("@cehpoint.local")
+    assert parsed["WSPS_SMTP_SENDER"].endswith("@posture-scanner.local")
+    assert parsed["WSPS_ALERT_RECIPIENT"].endswith("@posture-scanner.local")
     assert "Bearer" not in content
     assert "BEGIN PRIVATE KEY" not in content
-    assert "cehpoint-verify-" not in content
+    assert "wsps-verify-" not in content

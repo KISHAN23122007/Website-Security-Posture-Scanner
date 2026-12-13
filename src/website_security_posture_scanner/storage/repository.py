@@ -66,6 +66,8 @@ _CHALLENGE_HEX_SALT_RE = re.compile(r"^(?:[0-9a-f]{2}){16,32}$")
 _CHALLENGE_HEX_HASH_RE = re.compile(r"^[0-9a-f]{64}$")
 _CHALLENGE_RAW_TOKEN_RE = re.compile(r"^[\x21-\x7e]{16,256}$")
 _CHALLENGE_ERROR_CODE_RE = re.compile(r"^[a-z0-9][a-z0-9._:-]{0,63}$")
+# FROZEN: part of the stored token-hash format. Changing this string invalidates every
+# existing ownership challenge hash, so it intentionally keeps its original value.
 _CHALLENGE_HASH_DOMAIN = b"cehpoint.fr02.ownership_challenge.v1\x00"
 
 

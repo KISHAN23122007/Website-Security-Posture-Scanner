@@ -121,7 +121,7 @@ def _generate_lab_certs(
             "-days",
             "1",
             "-subj",
-            "/CN=Cehpoint Header Test CA",
+            "/CN=WSPS Header Test CA",
             "-addext",
             "basicConstraints=critical,CA:TRUE",
             "-addext",
