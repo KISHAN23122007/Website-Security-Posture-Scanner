@@ -150,7 +150,7 @@ After installing the project, activate the virtual environment and run the follo
 ```bash
 source .venv/bin/activate
 export WSPS_DATABASE_URL="sqlite:///./cehpoint_scanner.db"
-uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
+uvicorn --factory wsps_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
 ```
 
 ### Windows PowerShell
@@ -158,7 +158,7 @@ uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --
 ```powershell
 .\.venv\Scripts\Activate.ps1
 $env:WSPS_DATABASE_URL = "sqlite:///./cehpoint_scanner.db"
-uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
+uvicorn --factory wsps_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
 ```
 
 Once the server starts, open the dashboard:
