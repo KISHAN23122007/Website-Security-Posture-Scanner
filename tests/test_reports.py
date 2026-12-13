@@ -329,8 +329,8 @@ def test_html_injection_and_secret_path_redaction_in_report(tmp_path) -> None:
             error_message=(
                 "<script>alert('xss')</script> <svg onload=alert(1)> "
                 "password=supersecretpw Bearer deadbeef123 wsps-verify=toksecret "
-                "sqlite:///home/kishan/app.db "
-                "/home/kishan/Projects/secret.txt cookie=session123"
+                "sqlite:///home/example-user/app.db "
+                "/home/example-user/Projects/secret.txt cookie=session123"
             ),
             target_origin=ctx.validated_target.origin,
         )
@@ -375,8 +375,8 @@ def test_html_injection_and_secret_path_redaction_in_report(tmp_path) -> None:
         "supersecretpw",
         "deadbeef123",
         "toksecret",
-        "/home/kishan/Projects/secret.txt",
-        "/home/kishan/app.db",
+        "/home/example-user/Projects/secret.txt",
+        "/home/example-user/app.db",
         "session123",
     ):
         assert secret_fragment not in body
