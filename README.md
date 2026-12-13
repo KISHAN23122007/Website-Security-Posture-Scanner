@@ -139,6 +139,8 @@ For development and testing dependencies:
 python -m pip install -e ".[dev]"
 ```
 
+If Windows Application Control blocks launcher executables from the virtual environment (for example `uvicorn.exe` or `pytest.exe`), run the same tools through Python instead: `python -m uvicorn ...`, `python -m pytest` and `python -m website_security_posture_scanner ...`.
+
 ## 7. Start the web application
 
 The repository includes a local demonstration application factory that starts the FastAPI backend and dashboard.

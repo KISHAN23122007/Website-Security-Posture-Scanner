@@ -335,6 +335,7 @@ When modifying ownership verification:
 - Prevent one site's challenge from being used to authorize another site.
 - Test unsuccessful, expired and repeated verification attempts.
 - Ensure verification state is stored and retrieved correctly.
+- Keep previously issued challenges verifiable: they persist their original DNS/file location and token prefix, and the stored token-hash domain string must never change (see the compatibility layer in section 4).
 
 Local demonstration authorization is separate from external ownership verification.
 
@@ -456,6 +457,18 @@ test: cover report redaction cases
 docs: clarify development setup
 ```
 
+### Building a release archive
+
+Build release archives from tracked files only, so bytecode, caches, databases, `.env` files and local artefacts can never be included. Commit first, then from the repository root:
+
+```bash
+git archive --format=zip --prefix=website-security-posture-scanner-0.1.0/ \
+  -o releases/website-security-posture-scanner-0.1.0.zip HEAD \
+  -- . ':!releases' ':!evidence'
+```
+
+Before publishing an archive, list it (`unzip -l`), confirm that it contains no `__pycache__`, `.pyc`, `.db`, `.env`, `.venv` or private records, extract it into an empty directory, install it in a fresh virtual environment and run the test suite there.
+
 ## 15. Configuration and secrets
 
 Configuration is supplied through environment variables.
@@ -498,6 +511,14 @@ Confirm that the virtual environment is active and that the editable installatio
 ### Database errors
 
 Check the database URL, file permissions and database initialization. Use a separate development database rather than deleting an existing database containing useful records.
+
+### Windows blocks executables in the virtual environment
+
+If Windows Application Control blocks launcher executables such as `pip.exe`, `pytest.exe` or `uvicorn.exe`, run the same tools through the interpreter: `python -m pip ...`, `python -m pytest ...`, `python -m uvicorn ...` and `python -m website_security_posture_scanner ...`.
+
+### TLS and certificate tests fail while generating certificates
+
+Several tests create throw-away certificates with `openssl x509 -req ... -not_before ... -not_after ...`. On an OpenSSL that does not support those options (for example 3.0.x) they fail with a `CalledProcessError` during fixture generation. Use a newer OpenSSL, or treat these as environment failures and compare against a baseline run on the same machine.
 
 ### Test failures
 
