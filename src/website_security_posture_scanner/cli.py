@@ -932,3 +932,13 @@ def main(argv: Sequence[str] | None = None) -> int:
 def entrypoint() -> NoReturn:
     """Console-script wrapper exiting with deterministic CLI status code."""
     raise SystemExit(main())
+
+
+def legacy_entrypoint() -> NoReturn:
+    """Deprecated console-script alias for the previous CLI command name."""
+    print(
+        "warning: this command name is deprecated and will be removed in a future "
+        "release; use 'wsps-scanner' instead.",
+        file=sys.stderr,
+    )
+    raise SystemExit(main())

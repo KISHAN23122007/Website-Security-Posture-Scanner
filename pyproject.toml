@@ -22,6 +22,8 @@ dev = [
 
 [project.scripts]
 wsps-scanner = "website_security_posture_scanner.cli:entrypoint"
+# Deprecated alias kept for existing installations; remove after the deprecation window.
+cehpoint-scanner = "website_security_posture_scanner.cli:legacy_entrypoint"
 
 [tool.setuptools.packages.find]
 where = ["src"]
