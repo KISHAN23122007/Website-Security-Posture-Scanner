@@ -33,6 +33,9 @@ Location: `project-overview/screenshots/`
 ## Evidence Notes
 
 - Evidence was copied from the original local project folders.
-- Original screenshots and reports are preserved.
+- Screenshots and reports were captured with an earlier build of the application, so some captures show earlier product naming.
+- Before publication the captures were reviewed for private information. Where text could not be regenerated it was covered with flat gray redaction bars (no replacement text was added): the earlier product wordmark in the dashboard captures, the earlier sender domain and alert-subject prefix in the notification-outbox capture, and the earlier product banner and cookie-name prefix in the two PDF reports. All other pixels and text are unchanged.
+- One full-desktop screenshot that showed personal desktop details was removed.
+- Embedded screenshot metadata (capture software and timestamps) was removed from the PNG files.
 - Vulnerable and hardened configurations are kept separate for comparison.
 - Reports document the results of the corresponding local lab assessments.
