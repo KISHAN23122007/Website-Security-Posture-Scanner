@@ -5,7 +5,7 @@ Website Security Posture Scanner demonstration and local lab assessments.
 
 ## 1. Project Overview
 
-`project-overview/screenshots/` contains the 12 screenshots documenting the application
+`project-overview/screenshots/` contains the 11 screenshots documenting the application
 dashboard and project overview.
 
 Location: `project-overview/screenshots/`
