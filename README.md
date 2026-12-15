@@ -50,10 +50,11 @@ The scanner is designed for security configuration assessment. It does not attem
 
 Before installation, ensure that you have:
 
-- Python 3.12 or later
-- pip
+- Python 3.12 or later (including the `venv` module; on Debian/Kali install it with `sudo apt install python3-venv`)
+- pip (installed with Python; always invoked as `python -m pip`)
 - Git (if cloning the repository)
-- A terminal or command prompt
+- A terminal (Linux/Kali) or PowerShell (Windows)
+- Optional: a current OpenSSL, only needed for the complete automated test suite (see [Testing](#15-testing))
 
 Check your Python installation:
 
@@ -139,7 +140,40 @@ For development and testing dependencies:
 python -m pip install -e ".[dev]"
 ```
 
-If Windows Application Control blocks launcher executables from the virtual environment (for example `uvicorn.exe` or `pytest.exe`), run the same tools through Python instead: `python -m uvicorn ...`, `python -m pytest` and `python -m website_security_posture_scanner ...`.
+#### Windows troubleshooting
+
+- **`python` is not found:** install Python 3.12 or later from python.org (tick *Add python.exe to PATH*), or use the launcher: `py -3.12 -m venv .venv`.
+- **PowerShell refuses to run `Activate.ps1` ("running scripts is disabled"):** allow scripts for the current PowerShell window only, then activate again:
+
+  ```powershell
+  Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+  .\.venv\Scripts\Activate.ps1
+  ```
+
+  You can also skip activation entirely and call the environment's interpreter directly, for example `.\.venv\Scripts\python.exe -m pip install -e .`.
+- **Windows Application Control / Smart App Control blocks `pip.exe`, `pytest.exe`, `uvicorn.exe` or `wsps-scanner.exe`:** do not run the launcher executables. Run every tool through the interpreter instead, which is why all commands in this guide use `python -m pip`:
+
+  | Instead of | Use |
+  |---|---|
+  | `pip install ...` | `python -m pip install ...` |
+  | `pytest` | `python -m pytest` |
+  | `uvicorn ...` | `python -m uvicorn ...` |
+  | `wsps-scanner ...` | `python -m website_security_posture_scanner ...` |
+
+### Verify the installation
+
+With the virtual environment activated (Linux/Kali and Windows):
+
+```bash
+python -c "import website_security_posture_scanner as p; print(p.__version__)"
+python -m website_security_posture_scanner --version
+```
+
+On Linux/Kali, and on Windows where launcher executables are allowed, `wsps-scanner --version` does the same.
+
+### Database initialization
+
+There is no separate initialization command. The dashboard backend and every CLI command create the SQLite schema automatically on first use. The step is idempotent, so an existing database is opened unchanged. The database location comes from `WSPS_DATABASE_URL` (or `--db` on CLI commands); a relative path such as `sqlite:///./posture_scanner.db` is created in the directory you run the command from. See [Database configuration](#database-configuration).
 
 ## 7. Start the web application
 
@@ -160,7 +194,7 @@ uvicorn --factory wsps_demo_factory:create_local_lab_app --host 127.0.0.1 --port
 ```powershell
 .\.venv\Scripts\Activate.ps1
 $env:WSPS_DATABASE_URL = "sqlite:///./posture_scanner.db"
-uvicorn --factory wsps_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
+python -m uvicorn --factory wsps_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
 ```
 
 Once the server starts, open the dashboard:
@@ -377,10 +411,10 @@ Install development dependencies:
 python -m pip install -e ".[dev]"
 ```
 
-Run the test suite:
+Run the test suite (the `python -m` form works everywhere, including Windows systems that block `pytest.exe`):
 
 ```bash
-pytest
+python -m pytest
 ```
 
 The suite is expected to pass in full on a system with a current OpenSSL. Several TLS and certificate tests generate throw-away certificates by running `openssl x509 -req ... -not_before ... -not_after ...`. On systems whose `openssl` does not support those options (for example OpenSSL 3.0.x), those tests fail during fixture generation with a `CalledProcessError`; this is an environment limitation, not a scanner defect. Run the suite on your own installation to obtain its current result.
