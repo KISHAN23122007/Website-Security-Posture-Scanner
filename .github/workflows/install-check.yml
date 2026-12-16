@@ -1,0 +1,83 @@
+name: Install check
+
+# Runs the README installation commands on a clean runner. It does not publish anything.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: README Windows PowerShell install and verify
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          py -m venv .venv
+          .\.venv\Scripts\Activate.ps1
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install -e ".[dev]"
+          python --version
+          python -c "import website_security_posture_scanner as p; print(p.__version__)"
+          python -m website_security_posture_scanner --version
+          python -m website_security_posture_scanner scan --help
+      - name: README dashboard start (Windows) and HTTP checks
+        shell: powershell
+        run: |
+          $ErrorActionPreference = "Stop"
+          .\.venv\Scripts\Activate.ps1
+          $env:WSPS_DATABASE_URL = "sqlite:///./posture_scanner.db"
+          $p = Start-Process -FilePath python -ArgumentList "-m","uvicorn","--factory","wsps_demo_factory:create_local_lab_app","--host","127.0.0.1","--port","8000" -PassThru -NoNewWindow
+          Start-Sleep -Seconds 8
+          foreach ($u in "/", "/health", "/static/app.js", "/api/sites") {
+            $r = Invoke-WebRequest -UseBasicParsing "http://127.0.0.1:8000$u"
+            "$u -> $($r.StatusCode)"
+            if ($r.StatusCode -ne 200) { throw "unexpected status for $u" }
+          }
+          Stop-Process -Id $p.Id -Force
+      - name: Test suite (informational, TLS tests need OpenSSL)
+        shell: powershell
+        continue-on-error: true
+        run: |
+          .\.venv\Scripts\Activate.ps1
+          python -m pytest -q -p no:cacheprovider
+
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: README Linux install and verify
+        run: |
+          set -euo pipefail
+          python3 -m venv .venv
+          source .venv/bin/activate
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install -e ".[dev]"
+          python -c "import website_security_posture_scanner as p; print(p.__version__)"
+          python -m website_security_posture_scanner --version
+          wsps-scanner --version
+      - name: Test suite (informational)
+        continue-on-error: true
+        run: |
+          source .venv/bin/activate
+          python -m pytest -q -p no:cacheprovider
