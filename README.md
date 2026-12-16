@@ -115,10 +115,10 @@ python -m pip install -e ".[dev]"
 
 ### Windows PowerShell
 
-Create a virtual environment:
+Create a virtual environment (the `py` launcher ships with the python.org installer):
 
 ```powershell
-python -m venv .venv
+py -m venv .venv
 ```
 
 Activate it:
@@ -142,7 +142,7 @@ python -m pip install -e ".[dev]"
 
 #### Windows troubleshooting
 
-- **`python` is not found:** install Python 3.12 or later from python.org (tick *Add python.exe to PATH*), or use the launcher: `py -3.12 -m venv .venv`.
+- **`py` or `python` is not found:** install Python 3.12 or later from python.org (tick *Add python.exe to PATH* and keep *py launcher* selected). To pick a specific version, use `py -3.12 -m venv .venv`. Once the environment is activated, `python` refers to it.
 - **PowerShell refuses to run `Activate.ps1` ("running scripts is disabled"):** allow scripts for the current PowerShell window only, then activate again:
 
   ```powershell
@@ -208,7 +208,7 @@ Keep the terminal running while using the application. Press `Ctrl+C` to stop th
 Instead of the demonstration factory you can start the application module itself:
 
 ```bash
-uvicorn website_security_posture_scanner.main:app --host 127.0.0.1 --port 8000
+python -m uvicorn website_security_posture_scanner.main:app --host 127.0.0.1 --port 8000
 ```
 
 In this mode the database comes from `WSPS_DATABASE_URL`, and the explicitly trusted local lab origins come from `WSPS_TRUSTED_LOCAL_LAB_ORIGINS` (a comma-separated list such as `http://127.0.0.1:8081,http://127.0.0.1:8082`). Programmatic callers can pass the same list as `ScannerPolicyConfig(trusted_local_lab_origins=(...))` to `create_app()`; the demonstration factory does exactly this for its four fixed local origins.
