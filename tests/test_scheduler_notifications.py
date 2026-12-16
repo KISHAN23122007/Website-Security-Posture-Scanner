@@ -18,8 +18,8 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from cehpoint_scanner.checks import evaluate_security_headers
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks import evaluate_security_headers
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -27,18 +27,18 @@ from cehpoint_scanner.checks.models import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.cli import run_cli
-from cehpoint_scanner.main import create_app
-from cehpoint_scanner.safe_transport import SafeResponse
-from cehpoint_scanner.scan_engine import ScanExecutionConfig, ScanExecutionService
-from cehpoint_scanner.scheduler import (
+from website_security_posture_scanner.cli import run_cli
+from website_security_posture_scanner.main import create_app
+from website_security_posture_scanner.safe_transport import SafeResponse
+from website_security_posture_scanner.scan_engine import ScanExecutionConfig, ScanExecutionService
+from website_security_posture_scanner.scheduler import (
     MonitoringSchedulerService,
     SMTPNotificationConfig,
     SchedulerWorkerConfig,
     redact_secret_text,
     run_scheduler_worker,
 )
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.storage import (
     CURRENT_SCHEMA_VERSION,
     Base,
     NotificationRecord,
@@ -54,7 +54,7 @@ from cehpoint_scanner.storage import (
     run_read_tx,
     run_write_tx,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     EntityNotFoundError,
     InvalidStateTransitionError,
     ScanRepository,
@@ -413,7 +413,7 @@ def test_v4_database_upgrades_cleanly_to_v5_and_enforces_outbox_triggers(monkeyp
                 site_id=1,
                 scan_id=1,
                 channel="smtp",
-                recipient="alerts@cehpoint.local",
+                recipient="alerts@posture-scanner.local",
                 subject="Test",
                 body_text="Test body",
                 status="sent",
@@ -537,7 +537,7 @@ def test_regression_detection_daily_dedup_and_persistent_suppression(tmp_path) -
     db_path = str(tmp_path / "dedup.db")
     state = {"security_headers": "fail_high", "cookies": "pass"}
     sent_payloads = []
-    smtp_cfg = SMTPNotificationConfig(enabled=True, default_recipient="secops@cehpoint.local")
+    smtp_cfg = SMTPNotificationConfig(enabled=True, default_recipient="secops@posture-scanner.local")
     _, _, site_repo, scan_repo, _, schedule_repo, scheduler = _build_services(
         db_path,
         state,
@@ -624,8 +624,8 @@ def test_partial_scan_coverage_and_smtp_loopback_catcher_and_retries(tmp_path) -
             host=catcher.host,
             port=catcher.port,
             use_starttls=True,
-            sender="scanner@cehpoint.local",
-            default_recipient="oncall@cehpoint.local",
+            sender="scanner@posture-scanner.local",
+            default_recipient="oncall@posture-scanner.local",
             username="smtp-user",
             password="super-secret-smtp-password",
             max_attempts=2,
@@ -637,7 +637,7 @@ def test_partial_scan_coverage_and_smtp_loopback_catcher_and_retries(tmp_path) -
         def _failing_sender(cfg, notif):
             raise ConnectionRefusedError(
                 "Connection refused for smtp-user password=super-secret-smtp-password "
-                "token=cehpoint-verify=secret-token-value http://admin:pw123@mail.local Bearer abcdef123"
+                "token=wsps-verify=secret-token-value http://admin:pw123@mail.local Bearer abcdef123"
             )
 
         _, _, site_repo, _, _, schedule_repo, failing_scheduler = _build_services(
@@ -682,8 +682,8 @@ def test_partial_scan_coverage_and_smtp_loopback_catcher_and_retries(tmp_path) -
             enabled=True,
             host=catcher.host,
             port=catcher.port,
-            sender="scanner@cehpoint.local",
-            default_recipient="oncall@cehpoint.local",
+            sender="scanner@posture-scanner.local",
+            default_recipient="oncall@posture-scanner.local",
             max_attempts=2,
             retry_backoff_seconds=60.0,
         )
@@ -694,8 +694,8 @@ def test_partial_scan_coverage_and_smtp_loopback_catcher_and_retries(tmp_path) -
         assert delivered.sent_count == 1
         assert len(catcher.messages) == 1
         msg = catcher.messages[0]
-        assert msg["to"] == "oncall@cehpoint.local"
-        assert "[Cehpoint Alert][HIGH]" in str(msg["subject"])
+        assert msg["to"] == "oncall@posture-scanner.local"
+        assert "[WSPS Alert][HIGH]" in str(msg["subject"])
         assert "Unscored (incomplete scan)" in str(msg["body"])
 
         # Re-dispatching does NOT resend a sent notification.
@@ -751,7 +751,7 @@ def test_notification_dead_letter_after_max_attempts_and_secret_redaction(tmp_pa
     with pytest.raises(InvalidStateTransitionError):
         schedule_repo.mark_notification_sent(notification_id=failed_row.id, sent_at=_ts(2, 5))
 
-    redacted = redact_secret_text("http://u:p@host cehpoint-verify=tok Bearer xyz")
+    redacted = redact_secret_text("http://u:p@host wsps-verify=tok Bearer xyz")
     assert "tok" not in redacted and "xyz" not in redacted and "p@" not in redacted
 
 
@@ -769,7 +769,7 @@ def test_scheduler_and_notification_api_endpoints_and_boundary(tmp_path) -> None
                 enabled=True,
                 host=catcher.host,
                 port=catcher.port,
-                default_recipient="api-alerts@cehpoint.local",
+                default_recipient="api-alerts@posture-scanner.local",
             ),
             now_fn=clock,
         )
@@ -986,7 +986,7 @@ def test_v5_database_upgrades_cleanly_to_v6_with_notification_leases(tmp_path) -
                 created_at, updated_at
             ) VALUES (
                 1, 'v1:day:2026-12-07:site:1:event:reappeared:fp:v5fp', '2026-12-07',
-                1, 1, 'smtp', 'alerts@cehpoint.local', 'V5 Subject', 'V5 Body',
+                1, 1, 'smtp', 'alerts@posture-scanner.local', 'V5 Subject', 'V5 Body',
                 'pending', 0, 3, '{now_ts}', NULL, NULL, NULL, '{now_ts}', '{now_ts}'
             );
             """
@@ -1033,7 +1033,7 @@ def test_notify_on_reappeared_false_suppresses_all_reappeared_alerts_regardless_
     db_path = str(tmp_path / "suppress_reappeared.db")
     state = {"security_headers": "fail_high", "cookies": "pass"}
     sent_payloads = []
-    smtp_cfg = SMTPNotificationConfig(enabled=True, default_recipient="secops@cehpoint.local")
+    smtp_cfg = SMTPNotificationConfig(enabled=True, default_recipient="secops@posture-scanner.local")
     _, _, site_repo, scan_repo, scan_service, schedule_repo, scheduler = _build_services(
         db_path,
         state,
@@ -1315,9 +1315,9 @@ def test_concurrent_dispatch_across_two_independent_services_and_lease_recovery(
         )
 
 
-def test_cehpoint_acceptance_clean_scan_remove_header_rescan_auto_alerts(tmp_path) -> None:
-    """Verify Cehpoint acceptance flow: clean -> remove CSP header -> rescan auto-alerts Mailpit."""
-    db_path = tmp_path / "cehpoint_acceptance.db"
+def test_acceptance_clean_scan_remove_header_rescan_auto_alerts(tmp_path) -> None:
+    """Verify acceptance flow: clean -> remove CSP header -> rescan auto-alerts Mailpit."""
+    db_path = tmp_path / "acceptance.db"
     clock = _MutableClock(_ts(9, 0))
     header_toggle = {"include_csp": True, "include_cookies_ok": True}
     catcher = _LoopbackSMTPServer()
@@ -1354,7 +1354,7 @@ def test_cehpoint_acceptance_clean_scan_remove_header_rescan_auto_alerts(tmp_pat
                 enabled=True,
                 host=catcher.host,
                 port=catcher.port,
-                default_recipient="engineer@cehpoint.local",
+                default_recipient="engineer@posture-scanner.local",
             ),
             now_fn=clock,
         )
@@ -1366,7 +1366,7 @@ def test_cehpoint_acceptance_clean_scan_remove_header_rescan_auto_alerts(tmp_pat
         site_id = client.post(
             "/api/sites",
             json={
-                "name": "Cehpoint Lab Web",
+                "name": "Example Lab Web",
                 "target_url": "http://localhost:8081/",
                 "request_local_lab": True,
             },
@@ -1443,7 +1443,7 @@ def test_cehpoint_acceptance_clean_scan_remove_header_rescan_auto_alerts(tmp_pat
                 enabled=True,
                 host=catcher.host,
                 port=catcher.port,
-                default_recipient="engineer@cehpoint.local",
+                default_recipient="engineer@posture-scanner.local",
             ),
             now_fn=lambda: _ts(10, 0, day=8),
         )
@@ -1460,7 +1460,7 @@ def test_scheduler_cli_worker_automatic_execution_restart_and_anti_duplication(t
     catcher = _LoopbackSMTPServer()
 
     help_proc = subprocess.run(
-        [sys.executable, "-m", "cehpoint_scanner", "scheduler", "--help"],
+        [sys.executable, "-m", "website_security_posture_scanner", "scheduler", "--help"],
         capture_output=True,
         text=True,
         check=False,
@@ -1475,7 +1475,7 @@ def test_scheduler_cli_worker_automatic_execution_restart_and_anti_duplication(t
             enabled=True,
             host=catcher.host,
             port=catcher.port,
-            default_recipient="ops@cehpoint.local",
+            default_recipient="ops@posture-scanner.local",
         )
         _, _, site_repo, scan_repo, _, _, service_a = _build_services(
             db_path,

@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient
 import httpx
 import pytest
 
-from cehpoint_scanner.checks import (
+from website_security_posture_scanner.checks import (
     CERTIFICATE_CHECK_ID,
     COOKIES_CHECK_ID,
     EXPOSED_PATHS_CHECK_ID,
@@ -24,10 +24,10 @@ from cehpoint_scanner.checks import (
     CheckStatus,
     evaluate_security_headers,
 )
-from cehpoint_scanner.main import _DASHBOARD_DIR, app, create_app
-from cehpoint_scanner.safe_transport import SafeResponse
-from cehpoint_scanner.scan_engine import CheckExecutionContext, CheckRunner
-from cehpoint_scanner.storage.repository import ScannerPolicyConfig
+from website_security_posture_scanner.main import _DASHBOARD_DIR, app, create_app
+from website_security_posture_scanner.safe_transport import SafeResponse
+from website_security_posture_scanner.scan_engine import CheckExecutionContext, CheckRunner
+from website_security_posture_scanner.storage.repository import ScannerPolicyConfig
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _JS_MODULES = ("app.js", "api.js", "dom.js", "charts.js", "views.js")
@@ -328,7 +328,7 @@ def test_dashboard_package_data_and_local_operator_api_unchanged(tmp_path: Path)
         assert (_DASHBOARD_DIR / asset).is_file()
 
     pyproject = tomllib.loads((_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    package_data = pyproject["tool"]["setuptools"]["package-data"]["cehpoint_scanner"]
+    package_data = pyproject["tool"]["setuptools"]["package-data"]["website_security_posture_scanner"]
     assert "dashboard/*.html" in package_data
     assert "dashboard/*.css" in package_data
     assert "dashboard/*.js" in package_data
@@ -610,5 +610,5 @@ def test_dashboard_phase2_defect_correction_assets_and_docs() -> None:
     # Documentation: local-operator & trusted local-lab startup
     readme_text = (_REPO_ROOT / "README.md").read_text(encoding="utf-8")
     assert "trusted_local_lab_origins" in readme_text
-    assert "CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS" in readme_text
-    assert "uvicorn cehpoint_scanner.main:app" in readme_text
+    assert "WSPS_TRUSTED_LOCAL_LAB_ORIGINS" in readme_text
+    assert "uvicorn website_security_posture_scanner.main:app" in readme_text

@@ -1,20 +1,16 @@
-"""Optional CEHpoint app factory for the four explicitly trusted local lab origins.
+"""Deprecated alias for ``wsps_demo_factory`` (transitional compatibility shim).
 
-Copy this file into the CEHpoint project root, alongside pyproject.toml, then run:
-  uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
+Existing commands such as ``uvicorn --factory cehpoint_demo_factory:create_local_lab_app``
+keep working. Switch to ``wsps_demo_factory`` before this file is removed.
 """
-from cehpoint_scanner.main import create_app
-from cehpoint_scanner.storage.repository import ScannerPolicyConfig
+import warnings
 
+from wsps_demo_factory import create_local_lab_app
 
-def create_local_lab_app():
-    return create_app(
-        policy=ScannerPolicyConfig(
-            trusted_local_lab_origins=(
-                "http://127.0.0.1:8081",
-                "http://127.0.0.1:8082",
-                "http://127.0.0.1:8083",
-                "http://127.0.0.1:8084",
-            )
-        )
-    )
+warnings.warn(
+    "cehpoint_demo_factory is deprecated; use wsps_demo_factory instead.",
+    FutureWarning,
+    stacklevel=2,
+)
+
+__all__ = ["create_local_lab_app"]

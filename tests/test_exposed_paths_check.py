@@ -16,20 +16,20 @@ import threading
 import httpx
 import pytest
 
-from cehpoint_scanner.checks.exposed_paths import (
+from website_security_posture_scanner.checks.exposed_paths import (
     CHECK_ID,
     EXPOSED_PATHS,
     _is_identity_content_encoding,
     check_exposed_paths,
     evaluate_exposed_path_probe,
 )
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckStatus,
     ObservationStatus,
     Severity,
 )
-from cehpoint_scanner.safe_transport import TransportConfig
-from cehpoint_scanner.storage.sanitization import validate_sanitized_finding
+from website_security_posture_scanner.safe_transport import TransportConfig
+from website_security_posture_scanner.storage.sanitization import validate_sanitized_finding
 
 
 def _create_cert_pair(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.Path, pathlib.Path]:

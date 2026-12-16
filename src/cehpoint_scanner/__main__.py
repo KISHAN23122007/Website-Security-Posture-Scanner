@@ -1,6 +1,6 @@
-"""Module entrypoint enabling `python -m cehpoint_scanner`."""
+"""Deprecated: ``python -m cehpoint_scanner`` now forwards to the renamed package."""
 
-from cehpoint_scanner.cli import entrypoint
+from website_security_posture_scanner.cli import entrypoint
 
 if __name__ == "__main__":
     entrypoint()

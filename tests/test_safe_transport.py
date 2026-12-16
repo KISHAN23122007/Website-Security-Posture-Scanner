@@ -18,7 +18,7 @@ import httpcore
 import httpx
 import pytest
 
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     CertificateVerificationStatus,
     DNSValidationError,
     PinnedNetworkBackend,
@@ -89,7 +89,7 @@ def _generate_test_certs(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib.
             "-days",
             "1",
             "-subj",
-            "/CN=Cehpoint Test CA",
+            "/CN=WSPS Test CA",
             "-addext",
             "basicConstraints=critical,CA:TRUE",
             "-addext",
@@ -1954,7 +1954,7 @@ class TestTLSInspection:
                     ctx.options |= ssl.OP_NO_TLSv1_1
             return ctx
 
-        monkeypatch.setattr("cehpoint_scanner.safe_transport._build_ssl_context", _wrapped_build)
+        monkeypatch.setattr("website_security_posture_scanner.safe_transport._build_ssl_context", _wrapped_build)
 
         with _run_raw_tls_server(srv_ctx) as port:
             res = inspect_tls_endpoint(
@@ -2006,7 +2006,7 @@ class TestTLSInspection:
                 raise ValueError("Simulated local SSLContext configuration error")
             return orig_build(config, tls_version=tls_version, minimum_version=minimum_version)
 
-        monkeypatch.setattr("cehpoint_scanner.safe_transport._build_ssl_context", _fail_primary_build)
+        monkeypatch.setattr("website_security_posture_scanner.safe_transport._build_ssl_context", _fail_primary_build)
         primary_err = inspect_tls_endpoint(
             "https://nginx-good.test:8443/",
             allowed_origins=[],
@@ -2027,7 +2027,7 @@ class TestTLSInspection:
                 raise ValueError("Unsupported local TLSVersion")
             return orig_build(config, tls_version=tls_version, minimum_version=minimum_version)
 
-        monkeypatch.setattr("cehpoint_scanner.safe_transport._build_ssl_context", _fail_probe_build)
+        monkeypatch.setattr("website_security_posture_scanner.safe_transport._build_ssl_context", _fail_probe_build)
         with _run_raw_tls_server(srv_ctx) as port:
             probe_res = inspect_tls_endpoint(
                 f"https://nginx-good.test:{port}/",
@@ -2332,7 +2332,7 @@ class TestTLSInspection:
                 )
 
             monkeypatch.setattr(
-                "cehpoint_scanner.safe_transport._build_ssl_context", _counting_build
+                "website_security_posture_scanner.safe_transport._build_ssl_context", _counting_build
             )
             res = inspect_tls_endpoint(
                 "https://nginx-good.test:8443/",

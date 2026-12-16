@@ -15,14 +15,14 @@ import warnings
 
 import pytest
 
-from cehpoint_scanner.checks import (
+from website_security_posture_scanner.checks import (
     CheckStatus,
     ObservationStatus,
     Severity,
     check_tls_posture,
     evaluate_tls_posture,
 )
-from cehpoint_scanner.safe_transport import (
+from website_security_posture_scanner.safe_transport import (
     CertificateVerificationStatus,
     PrimaryHandshakeStatus,
     ProtocolSupportStatus,

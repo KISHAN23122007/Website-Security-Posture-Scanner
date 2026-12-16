@@ -13,14 +13,14 @@ from fastapi.testclient import TestClient
 import httpx
 import pytest
 
-from cehpoint_scanner.main import APP_TITLE, app as default_app, create_app
-from cehpoint_scanner.ownership_verification import (
+from website_security_posture_scanner.main import APP_TITLE, app as default_app, create_app
+from website_security_posture_scanner.ownership_verification import (
     DEFAULT_MAX_CHALLENGES_PER_WINDOW,
     TOKEN_PREFIX,
 )
-from cehpoint_scanner.safe_transport import SafeResponse
-from cehpoint_scanner.storage import CheckCatalogRecord, create_sqlite_engine, run_write_tx
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.safe_transport import SafeResponse
+from website_security_posture_scanner.storage import CheckCatalogRecord, create_sqlite_engine, run_write_tx
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     ScanRepository,
     ScannerPolicyConfig,
@@ -198,9 +198,9 @@ def test_challenge_issuance_returns_token_once_and_sanitizes_reads_and_logs(
     raw_token = dns_body["raw_token"]
     assert raw_token.startswith(TOKEN_PREFIX)
     assert dns_body["challenge"]["method"] == "dns_txt"
-    assert dns_body["challenge"]["expected_location"] == "_cehpoint-verification.app.example.com"
+    assert dns_body["challenge"]["expected_location"] == "_wsps-verification.app.example.com"
     assert dns_body["instructions"]["dns_record_type"] == "TXT"
-    assert dns_body["instructions"]["dns_record_name"] == "_cehpoint-verification.app.example.com"
+    assert dns_body["instructions"]["dns_record_name"] == "_wsps-verification.app.example.com"
     assert raw_token not in dns_body["instructions"]["summary"]
 
     # Issuing a second challenge supersedes the first pending challenge cleanly.
@@ -215,11 +215,11 @@ def test_challenge_issuance_returns_token_once_and_sanitizes_reads_and_logs(
     assert second_token != raw_token
     assert (
         file_body["challenge"]["expected_location"]
-        == "https://app.example.com/.well-known/cehpoint-verification.txt"
+        == "https://app.example.com/.well-known/wsps-verification.txt"
     )
     assert (
         file_body["instructions"]["http_url"]
-        == "https://app.example.com/.well-known/cehpoint-verification.txt"
+        == "https://app.example.com/.well-known/wsps-verification.txt"
     )
     assert file_body["instructions"]["http_content_type"] == "text/plain"
 
@@ -404,7 +404,7 @@ def test_verify_dns_and_http_flows_preserve_verified_site_and_handle_expiry_and_
     assert failed.json()["site"]["verification_status"] == "unverified"
     assert dns_token not in failed.text
 
-    txt_records["_cehpoint-verification.app.example.com"] = [dns_token]
+    txt_records["_wsps-verification.app.example.com"] = [dns_token]
     clock.advance(5)
     succeeded = client.post(f"/api/verification/challenges/{dns_id}/verify")
     assert succeeded.status_code == 200
@@ -500,7 +500,7 @@ def test_concurrent_verify_requests_consume_challenge_at_most_once(tmp_path: Pat
         json={"method": "dns_txt", "max_attempts": 5},
     ).json()
     challenge_id = issued["challenge"]["id"]
-    txt_store["_cehpoint-verification.app.example.com"] = [issued["raw_token"]]
+    txt_store["_wsps-verification.app.example.com"] = [issued["raw_token"]]
 
     def call_verify() -> tuple[int, dict]:
         with TestClient(

@@ -15,21 +15,21 @@ import threading
 
 import pytest
 
-import cehpoint_scanner.checks.https_redirect as https_redirect_mod
-from cehpoint_scanner.checks.https_redirect import (
+import website_security_posture_scanner.checks.https_redirect as https_redirect_mod
+from website_security_posture_scanner.checks.https_redirect import (
     CHECK_ID,
     RedirectTerminationReason,
     RedirectTrace,
     check_https_redirect,
     evaluate_https_redirect,
 )
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckStatus,
     ObservationStatus,
     Severity,
 )
-from cehpoint_scanner.safe_transport import TransportConfig
-from cehpoint_scanner.storage.sanitization import validate_sanitized_finding
+from website_security_posture_scanner.safe_transport import TransportConfig
+from website_security_posture_scanner.storage.sanitization import validate_sanitized_finding
 
 
 def _is_ip_literal(value: str) -> bool:

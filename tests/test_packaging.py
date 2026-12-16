@@ -11,9 +11,9 @@ import tomllib
 from fastapi.testclient import TestClient
 import pytest
 
-from cehpoint_scanner import __version__
-from cehpoint_scanner.cli import entrypoint
-from cehpoint_scanner.main import _DASHBOARD_DIR, create_app
+from website_security_posture_scanner import __version__
+from website_security_posture_scanner.cli import entrypoint
+from website_security_posture_scanner.main import _DASHBOARD_DIR, create_app
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 _EXPECTED_DASHBOARD_ASSETS = frozenset(
@@ -29,20 +29,20 @@ _EXPECTED_DASHBOARD_ASSETS = frozenset(
 )
 _SUPPORTED_ENV_VARS = frozenset(
     {
-        "CEHPOINT_DATABASE_URL",
-        "CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS",
-        "CEHPOINT_SMTP_ENABLED",
-        "CEHPOINT_SMTP_HOST",
-        "CEHPOINT_SMTP_PORT",
-        "CEHPOINT_SMTP_STARTTLS",
-        "CEHPOINT_SMTP_TIMEOUT",
-        "CEHPOINT_SMTP_SENDER",
-        "CEHPOINT_ALERT_RECIPIENT",
-        "CEHPOINT_SMTP_USERNAME",
-        "CEHPOINT_SMTP_PASSWORD",
-        "CEHPOINT_NOTIFICATION_MAX_ATTEMPTS",
-        "CEHPOINT_NOTIFICATION_RETRY_BACKOFF_SECONDS",
-        "CEHPOINT_NOTIFICATION_LEASE_SECONDS",
+        "WSPS_DATABASE_URL",
+        "WSPS_TRUSTED_LOCAL_LAB_ORIGINS",
+        "WSPS_SMTP_ENABLED",
+        "WSPS_SMTP_HOST",
+        "WSPS_SMTP_PORT",
+        "WSPS_SMTP_STARTTLS",
+        "WSPS_SMTP_TIMEOUT",
+        "WSPS_SMTP_SENDER",
+        "WSPS_ALERT_RECIPIENT",
+        "WSPS_SMTP_USERNAME",
+        "WSPS_SMTP_PASSWORD",
+        "WSPS_NOTIFICATION_MAX_ATTEMPTS",
+        "WSPS_NOTIFICATION_RETRY_BACKOFF_SECONDS",
+        "WSPS_NOTIFICATION_LEASE_SECONDS",
     }
 )
 
@@ -51,31 +51,31 @@ def test_pyproject_metadata_and_installed_distribution() -> None:
     pyproject = tomllib.loads((_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     project = pyproject["project"]
 
-    assert project["name"] == "cehpoint-scanner"
+    assert project["name"] == "wsps-scanner"
     assert project["version"] == __version__
     assert project["requires-python"] == ">=3.12"
     assert project["dependencies"] == ["fastapi", "uvicorn", "sqlalchemy", "httpx"]
-    assert project["scripts"]["cehpoint-scanner"] == "cehpoint_scanner.cli:entrypoint"
+    assert project["scripts"]["wsps-scanner"] == "website_security_posture_scanner.cli:entrypoint"
 
-    dist = metadata.distribution("cehpoint-scanner")
+    dist = metadata.distribution("wsps-scanner")
     assert dist.version == __version__
-    console_eps = [ep for ep in dist.entry_points if ep.group == "console_scripts" and ep.name == "cehpoint-scanner"]
+    console_eps = [ep for ep in dist.entry_points if ep.group == "console_scripts" and ep.name == "wsps-scanner"]
     assert len(console_eps) == 1
-    assert console_eps[0].value == "cehpoint_scanner.cli:entrypoint"
+    assert console_eps[0].value == "website_security_posture_scanner.cli:entrypoint"
 
 
 def test_cli_entrypoint_and_python_module_execution(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
-    # Verify callable entrypoint directly (`cehpoint-scanner --version`).
-    monkeypatch.setattr(sys, "argv", ["cehpoint-scanner", "--version"])
+    # Verify callable entrypoint directly (`wsps-scanner --version`).
+    monkeypatch.setattr(sys, "argv", ["wsps-scanner", "--version"])
     with pytest.raises(SystemExit) as exc_info:
         entrypoint()
     assert exc_info.value.code == 0
     captured = capsys.readouterr()
-    assert captured.out.strip() == f"cehpoint-scanner {__version__}"
+    assert captured.out.strip() == f"wsps-scanner {__version__}"
 
-    # Verify `python -m cehpoint_scanner` works cleanly in a subprocess.
+    # Verify `python -m website_security_posture_scanner` works cleanly in a subprocess.
     ver_proc = subprocess.run(
-        [sys.executable, "-m", "cehpoint_scanner", "--version"],
+        [sys.executable, "-m", "website_security_posture_scanner", "--version"],
         capture_output=True,
         text=True,
         check=False,
@@ -84,7 +84,7 @@ def test_cli_entrypoint_and_python_module_execution(monkeypatch: pytest.MonkeyPa
     assert __version__ in ver_proc.stdout
 
     help_proc = subprocess.run(
-        [sys.executable, "-m", "cehpoint_scanner", "--help"],
+        [sys.executable, "-m", "website_security_posture_scanner", "--help"],
         capture_output=True,
         text=True,
         check=False,
@@ -96,9 +96,9 @@ def test_cli_entrypoint_and_python_module_execution(monkeypatch: pytest.MonkeyPa
 
 def test_dashboard_asset_discovery_and_package_data(tmp_path: Path) -> None:
     pyproject = tomllib.loads((_REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    package_data_globs = pyproject["tool"]["setuptools"]["package-data"]["cehpoint_scanner"]
+    package_data_globs = pyproject["tool"]["setuptools"]["package-data"]["website_security_posture_scanner"]
 
-    resource_dir = resources.files("cehpoint_scanner").joinpath("dashboard")
+    resource_dir = resources.files("website_security_posture_scanner").joinpath("dashboard")
     assert resource_dir.is_dir()
 
     discovered_via_resources = {
@@ -138,13 +138,13 @@ def test_env_example_contains_supported_placeholder_vars_only() -> None:
         parsed[key] = value.strip()
 
     assert set(parsed.keys()) == _SUPPORTED_ENV_VARS
-    assert parsed["CEHPOINT_SMTP_USERNAME"] == ""
-    assert parsed["CEHPOINT_SMTP_PASSWORD"] == ""
-    assert parsed["CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS"] == ""
-    assert parsed["CEHPOINT_DATABASE_URL"].startswith("sqlite:///")
-    assert parsed["CEHPOINT_SMTP_HOST"] == "127.0.0.1"
-    assert parsed["CEHPOINT_SMTP_SENDER"].endswith("@cehpoint.local")
-    assert parsed["CEHPOINT_ALERT_RECIPIENT"].endswith("@cehpoint.local")
+    assert parsed["WSPS_SMTP_USERNAME"] == ""
+    assert parsed["WSPS_SMTP_PASSWORD"] == ""
+    assert parsed["WSPS_TRUSTED_LOCAL_LAB_ORIGINS"] == ""
+    assert parsed["WSPS_DATABASE_URL"].startswith("sqlite:///")
+    assert parsed["WSPS_SMTP_HOST"] == "127.0.0.1"
+    assert parsed["WSPS_SMTP_SENDER"].endswith("@posture-scanner.local")
+    assert parsed["WSPS_ALERT_RECIPIENT"].endswith("@posture-scanner.local")
     assert "Bearer" not in content
     assert "BEGIN PRIVATE KEY" not in content
-    assert "cehpoint-verify-" not in content
+    assert "wsps-verify-" not in content

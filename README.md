@@ -50,10 +50,11 @@ The scanner is designed for security configuration assessment. It does not attem
 
 Before installation, ensure that you have:
 
-- Python 3.12 or later
-- pip
+- Python 3.12 or later (including the `venv` module; on Debian/Kali install it with `sudo apt install python3-venv`)
+- pip (installed with Python; always invoked as `python -m pip`)
 - Git (if cloning the repository)
-- A terminal or command prompt
+- A terminal (Linux/Kali) or PowerShell (Windows)
+- Optional: a current OpenSSL, only needed for the complete automated test suite (see [Testing](#15-testing))
 
 Check your Python installation:
 
@@ -103,13 +104,13 @@ Upgrade pip and install the project:
 
 ```bash
 python -m pip install --upgrade pip
-pip install -e .
+python -m pip install -e .
 ```
 
 To install development and testing dependencies as well:
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
 ### Windows PowerShell
@@ -130,14 +131,49 @@ Install the project:
 
 ```powershell
 python -m pip install --upgrade pip
-pip install -e .
+python -m pip install -e .
 ```
 
 For development and testing dependencies:
 
 ```powershell
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
+
+#### Windows troubleshooting
+
+- **`python` is not found:** install Python 3.12 or later from python.org (tick *Add python.exe to PATH*), or use the launcher: `py -3.12 -m venv .venv`.
+- **PowerShell refuses to run `Activate.ps1` ("running scripts is disabled"):** allow scripts for the current PowerShell window only, then activate again:
+
+  ```powershell
+  Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+  .\.venv\Scripts\Activate.ps1
+  ```
+
+  You can also skip activation entirely and call the environment's interpreter directly, for example `.\.venv\Scripts\python.exe -m pip install -e .`.
+- **Windows Application Control / Smart App Control blocks `pip.exe`, `pytest.exe`, `uvicorn.exe` or `wsps-scanner.exe`:** do not run the launcher executables. Run every tool through the interpreter instead, which is why all commands in this guide use `python -m pip`:
+
+  | Instead of | Use |
+  |---|---|
+  | `pip install ...` | `python -m pip install ...` |
+  | `pytest` | `python -m pytest` |
+  | `uvicorn ...` | `python -m uvicorn ...` |
+  | `wsps-scanner ...` | `python -m website_security_posture_scanner ...` |
+
+### Verify the installation
+
+With the virtual environment activated (Linux/Kali and Windows):
+
+```bash
+python -c "import website_security_posture_scanner as p; print(p.__version__)"
+python -m website_security_posture_scanner --version
+```
+
+On Linux/Kali, and on Windows where launcher executables are allowed, `wsps-scanner --version` does the same.
+
+### Database initialization
+
+There is no separate initialization command. The dashboard backend and every CLI command create the SQLite schema automatically on first use. The step is idempotent, so an existing database is opened unchanged. The database location comes from `WSPS_DATABASE_URL` (or `--db` on CLI commands); a relative path such as `sqlite:///./posture_scanner.db` is created in the directory you run the command from. See [Database configuration](#database-configuration).
 
 ## 7. Start the web application
 
@@ -149,16 +185,16 @@ After installing the project, activate the virtual environment and run the follo
 
 ```bash
 source .venv/bin/activate
-export CEHPOINT_DATABASE_URL="sqlite:///./cehpoint_scanner.db"
-uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
+export WSPS_DATABASE_URL="sqlite:///./posture_scanner.db"
+uvicorn --factory wsps_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
 ```
 
 ### Windows PowerShell
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
-$env:CEHPOINT_DATABASE_URL = "sqlite:///./cehpoint_scanner.db"
-uvicorn --factory cehpoint_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
+$env:WSPS_DATABASE_URL = "sqlite:///./posture_scanner.db"
+python -m uvicorn --factory wsps_demo_factory:create_local_lab_app --host 127.0.0.1 --port 8000
 ```
 
 Once the server starts, open the dashboard:
@@ -166,6 +202,16 @@ Once the server starts, open the dashboard:
 **http://127.0.0.1:8000**
 
 Keep the terminal running while using the application. Press `Ctrl+C` to stop the server.
+
+### Running the API module directly
+
+Instead of the demonstration factory you can start the application module itself:
+
+```bash
+uvicorn website_security_posture_scanner.main:app --host 127.0.0.1 --port 8000
+```
+
+In this mode the database comes from `WSPS_DATABASE_URL`, and the explicitly trusted local lab origins come from `WSPS_TRUSTED_LOCAL_LAB_ORIGINS` (a comma-separated list such as `http://127.0.0.1:8081,http://127.0.0.1:8082`). Programmatic callers can pass the same list as `ScannerPolicyConfig(trusted_local_lab_origins=(...))` to `create_app()`; the demonstration factory does exactly this for its four fixed local origins.
 
 **Important:** This command starts the included local demonstration application. It is not a general production deployment configuration. The dashboard is deliberately bound to the local loopback interface. Do not expose the operator dashboard directly to the public internet.
 
@@ -177,25 +223,50 @@ The application reads configuration from environment variables. Creating an `.en
 
 ### Database configuration
 
-The `CEHPOINT_DATABASE_URL` variable selects the database connection.
+The `WSPS_DATABASE_URL` variable selects the database connection.
 
 Example using SQLite:
 
 ```bash
-export CEHPOINT_DATABASE_URL="sqlite:///./cehpoint_scanner.db"
+export WSPS_DATABASE_URL="sqlite:///./posture_scanner.db"
 ```
 
 PowerShell:
 
 ```powershell
-$env:CEHPOINT_DATABASE_URL = "sqlite:///./cehpoint_scanner.db"
+$env:WSPS_DATABASE_URL = "sqlite:///./posture_scanner.db"
 ```
 
 ### Trusted local demonstration origins
 
-The `CEHPOINT_TRUSTED_LOCAL_LAB_ORIGINS` setting controls explicitly approved local lab origins. Use only the origins intended for your authorized local demonstration.
+The `WSPS_TRUSTED_LOCAL_LAB_ORIGINS` setting controls explicitly approved local lab origins. Use only the origins intended for your authorized local demonstration.
 
 Do not add arbitrary external websites or private network destinations to bypass target-safety restrictions.
+
+### Notification (SMTP) settings
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `WSPS_SMTP_ENABLED` | `1` | Enable or disable SMTP delivery. |
+| `WSPS_SMTP_HOST` / `WSPS_SMTP_PORT` | `127.0.0.1` / `1025` | SMTP server (a local mail catcher by default). |
+| `WSPS_SMTP_STARTTLS` | `0` | Use STARTTLS. Credentials are only allowed when this is `1`. |
+| `WSPS_SMTP_TIMEOUT` | `5.0` | Connection timeout in seconds. |
+| `WSPS_SMTP_SENDER` | `scanner@posture-scanner.local` | Sender address. |
+| `WSPS_ALERT_RECIPIENT` | `security-alerts@posture-scanner.local` | Default alert recipient. |
+| `WSPS_SMTP_USERNAME` / `WSPS_SMTP_PASSWORD` | empty | Optional credentials for an authenticated TLS relay. |
+| `WSPS_NOTIFICATION_MAX_ATTEMPTS` | `3` | Delivery attempts per notification. |
+| `WSPS_NOTIFICATION_RETRY_BACKOFF_SECONDS` | `60.0` | Delay between attempts. |
+| `WSPS_NOTIFICATION_LEASE_SECONDS` | `300.0` | Worker lease duration. |
+
+### Upgrading from earlier installations
+
+Installations created before the project received its current name keep working during a transition period:
+
+- Environment variables under the previous prefix are still read; the `WSPS_` name wins if both are set.
+- The previous command name, import path and demonstration-factory module still work.
+- Ownership-verification challenges and tokens issued earlier remain valid, and existing databases open unchanged; no data migration is required.
+
+Each use of a previous name prints a deprecation notice that names the exact replacement. Switch to the `WSPS_` variables, the `wsps-scanner` command, the `website_security_posture_scanner` package and `wsps_demo_factory` when convenient. Newly issued ownership challenges use the DNS name `_wsps-verification.<host>` and the file `/.well-known/wsps-verification.txt`.
 
 Keep local environment files, credentials, and database files out of version control.
 
@@ -234,21 +305,21 @@ The project provides a CLI for individual scans, batch scans, and scheduled moni
 Display general help:
 
 ```bash
-cehpoint-scanner --help
+wsps-scanner --help
 ```
 
 Display the installed version:
 
 ```bash
-cehpoint-scanner --version
+wsps-scanner --version
 ```
 
 View command-specific help:
 
 ```bash
-cehpoint-scanner scan --help
-cehpoint-scanner batch --help
-cehpoint-scanner scheduler --help
+wsps-scanner scan --help
+wsps-scanner batch --help
+wsps-scanner scheduler --help
 ```
 
 The CLI provides:
@@ -337,18 +408,16 @@ The project uses Pytest for automated testing.
 Install development dependencies:
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
-Run the test suite:
+Run the test suite (the `python -m` form works everywhere, including Windows systems that block `pytest.exe`):
 
 ```bash
-pytest
+python -m pytest
 ```
 
-**Previously recorded test result:** 734 passed, 0 failed, in 110.46 seconds.
-
-This is a historical test result, not a claim that the current checkout has just been tested. Run the test suite on your installation to obtain its current result.
+The suite is expected to pass in full on a system with a current OpenSSL. Several TLS and certificate tests generate throw-away certificates by running `openssl x509 -req ... -not_before ... -not_after ...`. On systems whose `openssl` does not support those options (for example OpenSSL 3.0.x), those tests fail during fixture generation with a `CalledProcessError`; this is an environment limitation, not a scanner defect. Run the suite on your own installation to obtain its current result.
 
 ## 16. Project structure
 
@@ -356,9 +425,10 @@ This is a historical test result, not a claim that the current checkout has just
 Website-Security-Posture-Scanner/
 │
 ├── src/
-│   └── cehpoint_scanner/
+│   └── website_security_posture_scanner/
 │       ├── __init__.py
 │       ├── __main__.py
+│       ├── _compat.py
 │       ├── main.py
 │       ├── cli.py
 │       ├── batch_scanner.py
@@ -404,6 +474,7 @@ Website-Security-Posture-Scanner/
 │   └── SECURITY_CHECKS.md
 │
 ├── tests/
+├── wsps_demo_factory.py
 ├── pyproject.toml
 ├── .env.example
 ├── .gitignore

@@ -61,7 +61,7 @@ Upgrade pip and install the project in editable mode with development dependenci
 
 ```bash
 python -m pip install --upgrade pip
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
 Editable installation allows changes to the source package to be used without reinstalling the project after every modification.
@@ -97,7 +97,10 @@ The main application package is located under `src/`.
 
 ```text
 src/
-└── cehpoint_scanner/
+└── website_security_posture_scanner/
+    ├── __init__.py
+    ├── __main__.py
+    ├── _compat.py
     ├── main.py
     ├── cli.py
     ├── batch_scanner.py
@@ -140,10 +143,24 @@ src/
 Additional project directories:
 
 - `tests/` — automated tests.
+- `wsps_demo_factory.py` — demonstration application factory used in the README.
+- A second package directory under `src/` and a second module in the project root — deprecated compatibility aliases for installations created before the rename (see below).
 - `docs/` — architecture, workflow, requirements and security documentation.
 - `releases/` — release artifacts, where applicable.
 
 Refer to the source files for the current implementation details.
+
+### Backward-compatibility layer
+
+Installations that predate the current project name remain supported for a transition period. Do not remove or extend these pieces without discussion:
+
+- `_compat.py` — `get_env()` reads a `WSPS_*` variable and falls back to the previous prefix with a one-time `FutureWarning`. Always read configuration through it.
+- The alias package under `src/` (named after the previous project name) — import alias. Its meta-path finder maps each submodule to the same module object as the current package (no duplicate copies).
+- `cli.legacy_entrypoint` — deprecated console-script alias.
+- `ownership_verification.py` — `LEGACY_*` constants. `verify_challenge()` accepts the stored legacy-form DNS/file location, and probes the stored location.
+- `storage/repository.py` — `_CHALLENGE_HASH_DOMAIN` is **frozen**. Changing it invalidates every stored challenge hash.
+
+Tests: `tests/test_legacy_env_compat.py`, `tests/test_legacy_verification_compat.py`, `tests/test_legacy_package_alias.py`.
 
 ## 5. Running the test suite
 
@@ -182,15 +199,15 @@ The project provides a CLI for individual scans, batch scans and scheduled proce
 Display available commands:
 
 ```bash
-cehpoint-scanner --help
+wsps-scanner --help
 ```
 
 Display command-specific arguments:
 
 ```bash
-cehpoint-scanner scan --help
-cehpoint-scanner batch --help
-cehpoint-scanner scheduler --help
+wsps-scanner scan --help
+wsps-scanner batch --help
+wsps-scanner scheduler --help
 ```
 
 The main CLI operations are:
@@ -212,7 +229,7 @@ The project uses SQLAlchemy for persistence and SQLite as its default lightweigh
 The storage implementation is organized under:
 
 ```text
-src/cehpoint_scanner/storage/
+src/website_security_posture_scanner/storage/
 ```
 
 Important areas include:
@@ -236,13 +253,13 @@ Important areas include:
 Example local database configuration:
 
 ```bash
-export CEHPOINT_DATABASE_URL="sqlite:///./development.db"
+export WSPS_DATABASE_URL="sqlite:///./development.db"
 ```
 
 PowerShell:
 
 ```powershell
-$env:CEHPOINT_DATABASE_URL = "sqlite:///./development.db"
+$env:WSPS_DATABASE_URL = "sqlite:///./development.db"
 ```
 
 Use the application's existing database initialization and migration mechanisms. Do not manually change schema versions or delete database records to make a test pass.
@@ -252,7 +269,7 @@ Use the application's existing database initialization and migration mechanisms.
 Security checks are maintained under:
 
 ```text
-src/cehpoint_scanner/checks/
+src/website_security_posture_scanner/checks/
 ```
 
 The current checks cover:
@@ -318,6 +335,7 @@ When modifying ownership verification:
 - Prevent one site's challenge from being used to authorize another site.
 - Test unsuccessful, expired and repeated verification attempts.
 - Ensure verification state is stored and retrieved correctly.
+- Keep previously issued challenges verifiable: they persist their original DNS/file location and token prefix, and the stored token-hash domain string must never change (see the compatibility layer in section 4).
 
 Local demonstration authorization is separate from external ownership verification.
 
@@ -326,7 +344,7 @@ Local demonstration authorization is separate from external ownership verificati
 The dashboard source is located in:
 
 ```text
-src/cehpoint_scanner/dashboard/
+src/website_security_posture_scanner/dashboard/
 ```
 
 The dashboard is implemented using HTML, CSS and JavaScript.
@@ -383,7 +401,7 @@ Do not remove operational safeguards to improve apparent performance.
 Reporting functionality is maintained in:
 
 ```text
-src/cehpoint_scanner/reports.py
+src/website_security_posture_scanner/reports.py
 ```
 
 Report-related changes must preserve:
@@ -439,6 +457,18 @@ test: cover report redaction cases
 docs: clarify development setup
 ```
 
+### Building a release archive
+
+Build release archives from tracked files only, so bytecode, caches, databases, `.env` files and local artefacts can never be included. Commit first, then from the repository root:
+
+```bash
+git archive --format=zip --prefix=website-security-posture-scanner-0.1.0/ \
+  -o releases/website-security-posture-scanner-0.1.0.zip HEAD \
+  -- . ':!releases' ':!evidence'
+```
+
+Before publishing an archive, list it (`unzip -l`), confirm that it contains no `__pycache__`, `.pyc`, `.db`, `.env`, `.venv` or private records, extract it into an empty directory, install it in a fresh virtual environment and run the test suite there.
+
 ## 15. Configuration and secrets
 
 Configuration is supplied through environment variables.
@@ -471,7 +501,7 @@ Confirm that Python 3.12 or later is installed and that the virtual environment 
 Activate the virtual environment and reinstall the project in editable mode:
 
 ```bash
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 ```
 
 ### CLI command not found
@@ -481,6 +511,14 @@ Confirm that the virtual environment is active and that the editable installatio
 ### Database errors
 
 Check the database URL, file permissions and database initialization. Use a separate development database rather than deleting an existing database containing useful records.
+
+### Windows blocks executables in the virtual environment
+
+If Windows Application Control blocks launcher executables such as `pip.exe`, `pytest.exe` or `uvicorn.exe`, run the same tools through the interpreter: `python -m pip ...`, `python -m pytest ...`, `python -m uvicorn ...` and `python -m website_security_posture_scanner ...`.
+
+### TLS and certificate tests fail while generating certificates
+
+Several tests create throw-away certificates with `openssl x509 -req ... -not_before ... -not_after ...`. On an OpenSSL that does not support those options (for example 3.0.x) they fail with a `CalledProcessError` during fixture generation. Use a newer OpenSSL, or treat these as environment failures and compare against a baseline run on the same machine.
 
 ### Test failures
 

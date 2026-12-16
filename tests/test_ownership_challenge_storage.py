@@ -16,9 +16,9 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
-from cehpoint_scanner.checks import REGISTERED_CHECK_SPECS
-from cehpoint_scanner.scan_engine import ScanExecutionService
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.checks import REGISTERED_CHECK_SPECS
+from website_security_posture_scanner.scan_engine import ScanExecutionService
+from website_security_posture_scanner.storage import (
     CHALLENGE_METHODS,
     CHALLENGE_STATUSES,
     CURRENT_SCHEMA_VERSION,
@@ -37,7 +37,7 @@ from cehpoint_scanner.storage import (
     run_read_tx,
     run_write_tx,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     EntityNotFoundError,
     InvalidStateTransitionError,
@@ -53,7 +53,7 @@ _T3 = _T2 + timedelta(seconds=20)
 
 
 def _new_token_pair(raw_token: str | None = None) -> tuple[str, str, str]:
-    token = raw_token or f"cehpoint-verify-{secrets.token_urlsafe(32)}"
+    token = raw_token or f"wsps-verify-{secrets.token_urlsafe(32)}"
     salt = secrets.token_hex(16)
     digest = compute_ownership_token_hash(token_salt=salt, raw_token=token)
     return token, salt, digest
@@ -209,7 +209,7 @@ class TestSchemaInitializationAndMigration:
         view = challenges.issue_challenge(
             1,
             method="dns_txt",
-            expected_location="_cehpoint-verification.legacy.example.com",
+            expected_location="_wsps-verification.legacy.example.com",
             token_salt=salt,
             token_hash=digest,
             now=_T0,
@@ -224,7 +224,7 @@ class TestTokenHashingSecrecyAndValidation:
     def test_compute_ownership_token_hash_is_unambiguous_and_rejects_bad_inputs(self) -> None:
         salt_a = "a" * 32
         salt_b = "b" * 32
-        token = "cehpoint-verify-ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"
+        token = "wsps-verify-ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"
 
         h1 = compute_ownership_token_hash(token_salt=salt_a, raw_token=token)
         h2 = compute_ownership_token_hash(token_salt=salt_a, raw_token=token)
@@ -250,12 +250,12 @@ class TestTokenHashingSecrecyAndValidation:
     def test_challenge_views_and_errors_never_expose_raw_token_salt_or_hash(self) -> None:
         _, _, sites, challenges, _ = _setup_repo()
         site = sites.register_site(name="Secrecy", target_url="https://example.com", now=_T0)
-        raw_token, salt, digest = _new_token_pair("cehpoint-verify-TOP_SECRET_TOKEN_XYZ_123456")
+        raw_token, salt, digest = _new_token_pair("wsps-verify-TOP_SECRET_TOKEN_XYZ_123456")
 
         view = challenges.issue_challenge(
             site.id,
             method="file_token",
-            expected_location="https://example.com/.well-known/cehpoint-verification.txt",
+            expected_location="https://example.com/.well-known/wsps-verification.txt",
             token_salt=salt,
             token_hash=digest,
             now=_T0,
@@ -274,7 +274,7 @@ class TestTokenHashingSecrecyAndValidation:
             challenges.issue_challenge(
                 site.id,
                 method="file_token",
-                expected_location="https://example.com/.well-known/cehpoint-verification.txt",
+                expected_location="https://example.com/.well-known/wsps-verification.txt",
                 token_salt=raw_token,
                 token_hash=digest,
                 now=_T1,
@@ -299,7 +299,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
             challenges.issue_challenge(
                 lab.id,
                 method="file_token",
-                expected_location="http://127.0.0.1:8080/.well-known/cehpoint-verification.txt",
+                expected_location="http://127.0.0.1:8080/.well-known/wsps-verification.txt",
                 token_salt=lab_salt,
                 token_hash=lab_hash,
                 now=_T0,
@@ -312,7 +312,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
             challenges.issue_challenge(
                 ip_ext.id,
                 method="dns_txt",
-                expected_location="_cehpoint-verification.93.184.216.34",
+                expected_location="_wsps-verification.93.184.216.34",
                 token_salt=ip_salt,
                 token_hash=ip_hash,
                 now=_T0,
@@ -323,7 +323,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c1 = challenges.issue_challenge(
             ext.id,
             method="dns_txt",
-            expected_location="_cehpoint-verification.example.org",
+            expected_location="_wsps-verification.example.org",
             token_salt=s1,
             token_hash=h1,
             now=_T0,
@@ -336,7 +336,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c2 = challenges.issue_challenge(
             ext.id,
             method="file_token",
-            expected_location="https://example.org/.well-known/cehpoint-verification.txt",
+            expected_location="https://example.org/.well-known/wsps-verification.txt",
             token_salt=s2,
             token_hash=h2,
             now=_T1,
@@ -358,7 +358,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c = challenges.issue_challenge(
             site.id,
             method="dns_txt",
-            expected_location="_cehpoint-verification.verify.example.com",
+            expected_location="_wsps-verification.verify.example.com",
             token_salt=salt,
             token_hash=digest,
             max_attempts=3,
@@ -378,7 +378,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c_fail_1, s_fail_1 = challenges.resolve_attempt(
             c.id,
             claimed_attempt=claimed_1.attempt_count,
-            candidate_tokens=["cehpoint-verify-WRONG_TOKEN_000000000000000"],
+            candidate_tokens=["wsps-verify-WRONG_TOKEN_000000000000000"],
             failure_error_code="token_not_found",
             now=_T1 + timedelta(seconds=1),
         )
@@ -439,7 +439,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c_exp = challenges.issue_challenge(
             site.id,
             method="file_token",
-            expected_location="https://bounds.example.com/.well-known/cehpoint-verification.txt",
+            expected_location="https://bounds.example.com/.well-known/wsps-verification.txt",
             token_salt=salt,
             token_hash=digest,
             ttl_seconds=60,
@@ -457,7 +457,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c_mid = challenges.issue_challenge(
             site.id,
             method="file_token",
-            expected_location="https://bounds.example.com/.well-known/cehpoint-verification.txt",
+            expected_location="https://bounds.example.com/.well-known/wsps-verification.txt",
             token_salt=s2,
             token_hash=h2,
             ttl_seconds=60,
@@ -479,7 +479,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c_exh = challenges.issue_challenge(
             site.id,
             method="dns_txt",
-            expected_location="_cehpoint-verification.bounds.example.com",
+            expected_location="_wsps-verification.bounds.example.com",
             token_salt=s3,
             token_hash=h3,
             max_attempts=2,
@@ -506,7 +506,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
             challenges.issue_challenge(
                 site.id,
                 method="dns_txt",
-                expected_location="_cehpoint-verification.bounds.example.com",
+                expected_location="_wsps-verification.bounds.example.com",
                 token_salt=s4,
                 token_hash=h4,
                 max_challenges_per_window=3,
@@ -526,7 +526,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
                         "resolved_attempts_json, created_at, expires_at"
                         ") VALUES ("
                         ":sid, 'dns_txt', 'pending', 'https://bounds.example.com', 'bounds.example.com', "
-                        "'_cehpoint-verification.bounds.example.com', :salt, 'RAW_NOT_HEX', 0, 5, '[]', "
+                        "'_wsps-verification.bounds.example.com', :salt, 'RAW_NOT_HEX', 0, 5, '[]', "
                         "'2026-12-06T12:00:00.000000Z', '2026-12-06T12:15:00.000000Z')"
                     ),
                     {"sid": site.id, "salt": salt},
@@ -550,7 +550,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c1 = challenges.issue_challenge(
             ext.id,
             method="dns_txt",
-            expected_location="_cehpoint-verification.reverify.example.com",
+            expected_location="_wsps-verification.reverify.example.com",
             token_salt=salt1,
             token_hash=hash1,
             now=_T0,
@@ -568,7 +568,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c2 = challenges.issue_challenge(
             ext.id,
             method="file_token",
-            expected_location="https://reverify.example.com/.well-known/cehpoint-verification.txt",
+            expected_location="https://reverify.example.com/.well-known/wsps-verification.txt",
             token_salt=salt2,
             token_hash=hash2,
             max_attempts=1,
@@ -583,7 +583,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c2_exh, still_verified = challenges.resolve_attempt(
             c2.id,
             claimed_attempt=a2.attempt_count,
-            candidate_tokens=["cehpoint-verify-WRONG_REVERIFY_0000000000"],
+            candidate_tokens=["wsps-verify-WRONG_REVERIFY_0000000000"],
             now=_T2 + timedelta(seconds=2),
         )
         assert c2_exh.status == "exhausted"
@@ -596,7 +596,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c3 = challenges.issue_challenge(
             ext.id,
             method="file_token",
-            expected_location="https://reverify.example.com/.well-known/cehpoint-verification.txt",
+            expected_location="https://reverify.example.com/.well-known/wsps-verification.txt",
             token_salt=salt3,
             token_hash=hash3,
             now=_T3,
@@ -618,7 +618,7 @@ class TestChallengeConstraintsTriggersAndLifecycle:
         c4 = challenges.issue_challenge(
             ext.id,
             method="dns_txt",
-            expected_location="_cehpoint-verification.reverify.example.com",
+            expected_location="_wsps-verification.reverify.example.com",
             token_salt=salt4,
             token_hash=hash4,
             now=_T3 + timedelta(seconds=10),
@@ -656,7 +656,7 @@ class TestConcurrencyAndScanGateRegression:
             return challenges.issue_challenge(
                 site.id,
                 method="dns_txt",
-                expected_location="_cehpoint-verification.concurrent.example.com",
+                expected_location="_wsps-verification.concurrent.example.com",
                 token_salt=s,
                 token_hash=h,
                 max_challenges_per_window=20,
@@ -683,7 +683,7 @@ class TestConcurrencyAndScanGateRegression:
         c = challenges.issue_challenge(
             site.id,
             method="file_token",
-            expected_location="https://race.example.com/.well-known/cehpoint-verification.txt",
+            expected_location="https://race.example.com/.well-known/wsps-verification.txt",
             token_salt=salt,
             token_hash=digest,
             max_attempts=5,
@@ -751,7 +751,7 @@ class TestSecurityReviewFindingsRemediations:
     def test_odd_length_token_salts_rejected_at_issuance_hash_helper_and_sqlite(self) -> None:
         engine, _, sites, challenges, _ = _setup_repo()
         site = sites.register_site(name="Salt Check", target_url="https://salt.example.com", now=_T0)
-        raw_token = "cehpoint-verify-ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"
+        raw_token = "wsps-verify-ABCDEFGHIJKLMNOPQRSTUVWXYZ012345"
 
         # Valid even lengths (32, 48, 64) work cleanly.
         for valid_len in (32, 48, 64):
@@ -769,7 +769,7 @@ class TestSecurityReviewFindingsRemediations:
                 challenges.issue_challenge(
                     site.id,
                     method="dns_txt",
-                    expected_location="_cehpoint-verification.salt.example.com",
+                    expected_location="_wsps-verification.salt.example.com",
                     token_salt=odd_salt,
                     token_hash=valid_hash,
                     now=_T0,
@@ -787,7 +787,7 @@ class TestSecurityReviewFindingsRemediations:
                         "resolved_attempts_json, created_at, expires_at"
                         ") VALUES ("
                         ":sid, 'dns_txt', 'pending', 'https://salt.example.com', 'salt.example.com', "
-                        "'_cehpoint-verification.salt.example.com', :odd_salt, :digest, 0, 5, '[]', "
+                        "'_wsps-verification.salt.example.com', :odd_salt, :digest, 0, 5, '[]', "
                         "'2026-12-06T12:00:00.000000Z', '2026-12-06T12:15:00.000000Z')"
                     ),
                     {"sid": site.id, "odd_salt": "a" * 33, "digest": valid_hash},
@@ -807,7 +807,7 @@ class TestSecurityReviewFindingsRemediations:
             challenges.issue_challenge(
                 site.id,
                 method="file_token",
-                expected_location="https://mono.example.com/.well-known/cehpoint-verification.txt",
+                expected_location="https://mono.example.com/.well-known/wsps-verification.txt",
                 token_salt=salt,
                 token_hash=digest,
                 now=stale_ts,
@@ -819,7 +819,7 @@ class TestSecurityReviewFindingsRemediations:
         ch = challenges.issue_challenge(
             site.id,
             method="file_token",
-            expected_location="https://mono.example.com/.well-known/cehpoint-verification.txt",
+            expected_location="https://mono.example.com/.well-known/wsps-verification.txt",
             token_salt=salt,
             token_hash=digest,
             now=_T2,
@@ -863,7 +863,7 @@ class TestSecurityReviewFindingsRemediations:
         ch = challenges.issue_challenge(
             site.id,
             method="file_token",
-            expected_location="https://jsonguard.example.com/.well-known/cehpoint-verification.txt",
+            expected_location="https://jsonguard.example.com/.well-known/wsps-verification.txt",
             token_salt=salt,
             token_hash=digest,
             max_attempts=3,
@@ -989,7 +989,7 @@ class TestSecurityReviewFindingsRemediations:
         finally:
             conn.close()
 
-        import cehpoint_scanner.storage.db as db_module
+        import website_security_posture_scanner.storage.db as db_module
 
         # Inject a mid-migration syntax error in the trigger list after create_all() runs.
         broken_triggers = db_module.SQLITE_SCHEMA_TRIGGERS + ("CREATE TRIGGER broken_syntax INVALID SQL",)
@@ -1039,7 +1039,7 @@ class TestSecurityReviewFindingsRemediations:
         ch = challenges.issue_challenge(
             site.id,
             method="dns_txt",
-            expected_location="_cehpoint-verification.ooo.example.com",
+            expected_location="_wsps-verification.ooo.example.com",
             token_salt=salt,
             token_hash=digest,
             max_attempts=3,
@@ -1069,7 +1069,7 @@ class TestSecurityReviewFindingsRemediations:
         ch_fail = challenges.issue_challenge(
             site.id,
             method="file_token",
-            expected_location="https://ooo.example.com/.well-known/cehpoint-verification.txt",
+            expected_location="https://ooo.example.com/.well-known/wsps-verification.txt",
             token_salt=salt,
             token_hash=digest,
             now=_T2,
@@ -1085,7 +1085,7 @@ class TestSecurityReviewFindingsRemediations:
         ch_drift = challenges.issue_challenge(
             site.id,
             method="file_token",
-            expected_location="https://ooo.example.com/.well-known/cehpoint-verification.txt",
+            expected_location="https://ooo.example.com/.well-known/wsps-verification.txt",
             token_salt=salt,
             token_hash=digest,
             now=_T3,
@@ -1113,7 +1113,7 @@ class TestSecurityReviewFindingsRemediations:
         ch2 = challenges2.issue_challenge(
             site2.id,
             method="dns_txt",
-            expected_location="_cehpoint-verification.concfail.example.com",
+            expected_location="_wsps-verification.concfail.example.com",
             token_salt=salt2,
             token_hash=digest2,
             max_attempts=5,
@@ -1152,7 +1152,7 @@ class TestSecurityReviewFindingsRemediations:
         ch = challenges.issue_challenge(
             site.id,
             method="dns_txt",
-            expected_location="_cehpoint-verification.claimdrift.example.com",
+            expected_location="_wsps-verification.claimdrift.example.com",
             token_salt=salt,
             token_hash=digest,
             now=_T1,
@@ -1182,7 +1182,7 @@ class TestSecurityReviewFindingsRemediations:
         c1 = challenges.issue_challenge(
             s1.id,
             method="dns_txt",
-            expected_location="_cehpoint-verification.termver.example.com",
+            expected_location="_wsps-verification.termver.example.com",
             token_salt=salt1,
             token_hash=dig1,
             now=_T1,
@@ -1209,7 +1209,7 @@ class TestSecurityReviewFindingsRemediations:
         c2 = challenges.issue_challenge(
             s2.id,
             method="file_token",
-            expected_location="https://termexh.example.com/.well-known/cehpoint-verification.txt",
+            expected_location="https://termexh.example.com/.well-known/wsps-verification.txt",
             token_salt=salt2,
             token_hash=dig2,
             max_attempts=1,
@@ -1253,7 +1253,7 @@ class TestSecurityReviewFindingsRemediations:
         ch = challenges.issue_challenge(
             site.id,
             method="dns_txt",
-            expected_location="_cehpoint-verification.sitemono.example.com",
+            expected_location="_wsps-verification.sitemono.example.com",
             token_salt=salt,
             token_hash=digest,
             now=_T2,
@@ -1424,20 +1424,20 @@ class TestV2ToV3MigrationAndTriggerRefresh:
             ) VALUES
             (
                 10, 1, 'https://v2.example.com', 'v2.example.com',
-                'dns_txt', '_cehpoint-verification.v2.example.com', '{odd_salt}', '{valid_hash}',
+                'dns_txt', '_wsps-verification.v2.example.com', '{odd_salt}', '{valid_hash}',
                 'pending', 0, 5, '[]',
                 '2026-12-06T09:10:00.000000Z', '2026-12-07T09:10:00.000000Z', NULL, NULL, NULL
             ),
             (
                 11, 1, 'https://v2.example.com', 'v2.example.com',
-                'file_token', 'https://v2.example.com/.well-known/cehpoint-verification.txt', '{odd_salt}', '{valid_hash}',
+                'file_token', 'https://v2.example.com/.well-known/wsps-verification.txt', '{odd_salt}', '{valid_hash}',
                 'expired', 1, 5, '[1]',
                 '2026-12-06T09:05:00.000000Z', '2026-12-06T09:06:00.000000Z',
                 '2026-12-06T09:05:30.000000Z', '2026-12-06T09:06:00.000000Z', 'challenge_expired'
             ),
             (
                 12, 1, 'https://v2.example.com', 'v2.example.com',
-                'dns_txt', '_cehpoint-verification.v2.example.com', '{even_salt}', '{valid_hash}',
+                'dns_txt', '_wsps-verification.v2.example.com', '{even_salt}', '{valid_hash}',
                 'pending', 1, 5, '[]',
                 '2026-12-06T09:15:00.000000Z', '2026-12-07T09:15:00.000000Z',
                 '2026-12-06T09:16:00.000000Z', NULL, NULL
@@ -1494,7 +1494,7 @@ class TestV2ToV3MigrationAndTriggerRefresh:
                             created_at, expires_at
                         ) VALUES (
                             1, 'https://v2.example.com', 'v2.example.com',
-                            'dns_txt', '_cehpoint-verification.v2.example.com',
+                            'dns_txt', '_wsps-verification.v2.example.com',
                             :odd_salt, :digest,
                             'pending', 0, 5, '[]',
                             '2026-12-06T10:00:00.000000Z', '2026-12-07T10:00:00.000000Z'
@@ -1544,7 +1544,7 @@ class TestV2ToV3MigrationAndTriggerRefresh:
                     created_at, expires_at, last_attempted_at, consumed_at, last_error_code
                 ) VALUES (
                     20, 1, 'https://v2.example.com', 'v2.example.com',
-                    'dns_txt', '_cehpoint-verification.v2.example.com', '{"a" * 33}', '{"c" * 64}',
+                    'dns_txt', '_wsps-verification.v2.example.com', '{"a" * 33}', '{"c" * 64}',
                     'verified', 1, 5, '[1]',
                     '2026-12-06T09:10:00.000000Z', '2026-12-07T09:10:00.000000Z',
                     '2026-12-06T09:11:00.000000Z', '2026-12-06T09:11:00.000000Z', NULL
@@ -1561,7 +1561,7 @@ class TestV2ToV3MigrationAndTriggerRefresh:
                     created_at, expires_at, last_attempted_at, consumed_at, last_error_code
                 ) VALUES (
                     21, 1, 'https://v2.example.com', 'v2.example.com',
-                    'dns_txt', '_cehpoint-verification.v2.example.com', '{"b" * 32}', '{"c" * 64}',
+                    'dns_txt', '_wsps-verification.v2.example.com', '{"b" * 32}', '{"c" * 64}',
                     'pending', 2, 5, '[1, 1]',
                     '2026-12-06T09:10:00.000000Z', '2026-12-07T09:10:00.000000Z',
                     '2026-12-06T09:11:00.000000Z', NULL, NULL
@@ -1593,7 +1593,7 @@ class TestV2ToV3MigrationAndTriggerRefresh:
     def test_failed_v2_to_v3_migration_rolls_back_atomically_and_recovers(
         self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        from cehpoint_scanner.storage import db as db_mod
+        from website_security_posture_scanner.storage import db as db_mod
 
         db_file = tmp_path / "fail_v2_v3.db"
         odd_salt = "d" * 33
@@ -1605,7 +1605,7 @@ class TestV2ToV3MigrationAndTriggerRefresh:
                 created_at, expires_at, last_attempted_at, consumed_at, last_error_code
             ) VALUES (
                 30, 1, 'https://v2.example.com', 'v2.example.com',
-                'dns_txt', '_cehpoint-verification.v2.example.com', '{odd_salt}', '{"e" * 64}',
+                'dns_txt', '_wsps-verification.v2.example.com', '{odd_salt}', '{"e" * 64}',
                 'pending', 0, 5, '[]',
                 '2026-12-06T09:10:00.000000Z', '2026-12-07T09:10:00.000000Z',
                 NULL, NULL, NULL

@@ -6,7 +6,7 @@ import socket
 
 import pytest
 
-from cehpoint_scanner.target_safety import (
+from website_security_posture_scanner.target_safety import (
     TargetValidationError,
     ValidatedTarget,
     normalize_origin,

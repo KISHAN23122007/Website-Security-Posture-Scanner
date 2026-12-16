@@ -13,11 +13,11 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError, OperationalError
 from sqlalchemy.orm import Session
 
-from cehpoint_scanner.batch_scanner import (
+from website_security_posture_scanner.batch_scanner import (
     BatchExecutionConfig,
     BatchScanService,
 )
-from cehpoint_scanner.checks import (
+from website_security_posture_scanner.checks import (
     CERTIFICATE_CHECK_ID,
     COOKIES_CHECK_ID,
     EXPOSED_PATHS_CHECK_ID,
@@ -29,10 +29,10 @@ from cehpoint_scanner.checks import (
     CheckResult,
     CheckStatus,
 )
-from cehpoint_scanner.main import create_app
-from cehpoint_scanner.ownership_verification import generate_verification_token
-from cehpoint_scanner.scan_engine import CheckExecutionContext, CheckRunner, ScanExecutionService
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.main import create_app
+from website_security_posture_scanner.ownership_verification import generate_verification_token
+from website_security_posture_scanner.scan_engine import CheckExecutionContext, CheckRunner, ScanExecutionService
+from website_security_posture_scanner.storage import (
     CURRENT_SCHEMA_VERSION,
     CheckCatalogRecord,
     CheckResultRecord,
@@ -51,7 +51,7 @@ from cehpoint_scanner.storage import (
     run_read_tx,
     run_write_tx,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     InvalidStateTransitionError,
     ScanRepository,
     ScannerPolicyConfig,
@@ -338,7 +338,7 @@ def _build_genuine_v3_db(db_file: Path, *, pending_salt: str, pending_hash: str)
             ) VALUES
                 (
                     1, 1, 'dns_txt', 'pending', 'https://v3.example.com',
-                    'v3.example.com', '_cehpoint-verification.v3.example.com',
+                    'v3.example.com', '_wsps-verification.v3.example.com',
                     '{"a" * 32}', '{"b" * 64}',
                     0, 5, '[]', NULL,
                     '2026-12-07T10:01:00.000000Z', '2026-12-07T10:16:00.000000Z',
@@ -346,7 +346,7 @@ def _build_genuine_v3_db(db_file: Path, *, pending_salt: str, pending_hash: str)
                 ),
                 (
                     2, 2, 'dns_txt', 'pending', 'https://pending-v3.example.com',
-                    'pending-v3.example.com', '_cehpoint-verification.pending-v3.example.com',
+                    'pending-v3.example.com', '_wsps-verification.pending-v3.example.com',
                     '{pending_salt}', '{pending_hash}',
                     0, 5, '[]', NULL,
                     '2026-12-07T10:02:00.000000Z', '2026-12-07T10:30:00.000000Z',
@@ -408,7 +408,7 @@ def test_v3_database_upgrades_cleanly_to_v4_preserving_data_and_triggers(
     pre_engine.dispose()
 
     # Simulate a mid-migration failure during v3 -> v4 trigger installation and verify atomic rollback.
-    import cehpoint_scanner.storage.db as db_mod
+    import website_security_posture_scanner.storage.db as db_mod
 
     engine = create_sqlite_engine(f"sqlite:///{db_file}")
     monkeypatch.setattr(

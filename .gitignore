@@ -19,7 +19,6 @@ build/
 # Local development artefacts
 __pycache__/
 .pytest_cache/
-.freebuff/
 *.db-wal
 *.db-shm
 *.db-journal

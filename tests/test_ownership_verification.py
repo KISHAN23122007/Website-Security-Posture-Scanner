@@ -20,9 +20,9 @@ import httpcore
 import pytest
 from sqlalchemy import text
 
-import cehpoint_scanner.ownership_verification as ov_mod
-import cehpoint_scanner.safe_transport as safe_transport_mod
-from cehpoint_scanner.ownership_verification import (
+import website_security_posture_scanner.ownership_verification as ov_mod
+import website_security_posture_scanner.safe_transport as safe_transport_mod
+from website_security_posture_scanner.ownership_verification import (
     ChallengeIssuance,
     DNSLookupError,
     DNSResolverConfig,
@@ -32,16 +32,16 @@ from cehpoint_scanner.ownership_verification import (
     generate_verification_token,
     query_dns_txt_records,
 )
-from cehpoint_scanner.safe_transport import PinnedNetworkBackend, SafeResponse, TransportConfig
-from cehpoint_scanner.scan_engine import ScanExecutionService
-from cehpoint_scanner.storage import (
+from website_security_posture_scanner.safe_transport import PinnedNetworkBackend, SafeResponse, TransportConfig
+from website_security_posture_scanner.scan_engine import ScanExecutionService
+from website_security_posture_scanner.storage import (
     OwnershipChallengeRecord,
     OwnershipChallengeRepository,
     create_sqlite_engine,
     init_db,
     run_read_tx,
 )
-from cehpoint_scanner.storage.repository import (
+from website_security_posture_scanner.storage.repository import (
     AuthorizationPolicyError,
     InvalidStateTransitionError,
     ScanRepository,
@@ -419,8 +419,8 @@ class TestChallengeIssuanceAndSecrecy:
 
         issued_dns = svc.issue_challenge(ext.id, method="dns_txt", now=_T0)
         assert isinstance(issued_dns, ChallengeIssuance)
-        assert issued_dns.challenge.expected_location == "_cehpoint-verification.verify.example.com"
-        assert issued_dns.raw_token.startswith("cehpoint-verify-")
+        assert issued_dns.challenge.expected_location == "_wsps-verification.verify.example.com"
+        assert issued_dns.raw_token.startswith("wsps-verify-")
         assert len(issued_dns.raw_token) >= 48
         assert issued_dns.raw_token not in repr(issued_dns)
         assert issued_dns.raw_token not in repr(issued_dns.challenge)
@@ -428,7 +428,7 @@ class TestChallengeIssuanceAndSecrecy:
         issued_http = svc.issue_challenge(ext.id, method="file_token", now=_T0 + timedelta(seconds=1))
         assert (
             issued_http.challenge.expected_location
-            == "https://verify.example.com:8443/.well-known/cehpoint-verification.txt"
+            == "https://verify.example.com:8443/.well-known/wsps-verification.txt"
         )
         assert svc.get_challenge(issued_dns.challenge.id).status == "superseded"
 
@@ -471,7 +471,7 @@ class TestChallengeIssuanceAndSecrecy:
         assert svc.list_challenges_for_site(http_site.id) == []
 
         dns_on_http = svc.issue_challenge(http_site.id, method="dns_txt", now=_T0)
-        assert dns_on_http.challenge.expected_location == "_cehpoint-verification.http-only.example.com"
+        assert dns_on_http.challenge.expected_location == "_wsps-verification.http-only.example.com"
 
         # Even if a legacy/raw http:// file_token row exists in SQLite, verify_challenge refuses
         # to issue a cleartext HTTP proof request and fails closed with zero network calls.
@@ -489,7 +489,7 @@ class TestChallengeIssuanceAndSecrecy:
                     "resolved_attempts_json, created_at, expires_at"
                     ") VALUES ("
                     ":sid, 'file_token', 'pending', 'http://http-legacy.example.com', 'http-legacy.example.com', "
-                    "'http://http-legacy.example.com/.well-known/cehpoint-verification.txt', "
+                    "'http://http-legacy.example.com/.well-known/wsps-verification.txt', "
                     ":salt, :digest, 0, 5, '[]', '2026-12-06T12:00:00.000000Z', '2026-12-06T12:15:00.000000Z')"
                 ),
                 {"sid": http_site_legacy.id, "salt": salt, "digest": digest},
@@ -525,7 +525,7 @@ class TestDNSTXTClientAndVerification:
                 answers=(
                     ("wrong-owner.example.com", 16, _encode_txt_rdata(raw_token.encode("ascii"))),
                     (
-                        "_cehpoint-verification.dns.example.com",
+                        "_wsps-verification.dns.example.com",
                         5,
                         _encode_wire_name("verify-cname.provider.example"),
                     ),
@@ -586,7 +586,7 @@ class TestDNSTXTClientAndVerification:
                 query,
                 answers=(
                     (
-                        "_cehpoint-verification.dns.example.com",
+                        "_wsps-verification.dns.example.com",
                         16,
                         _encode_txt_rdata(tcp_issue.raw_token.encode("ascii")),
                     ),
@@ -610,10 +610,10 @@ class TestDNSTXTClientAndVerification:
             return _build_dns_response(
                 query,
                 answers=(
-                    ("_cehpoint-verification.dns.example.com", 16, _encode_txt_rdata(f" {ws_tok}".encode("ascii"))),
-                    ("_cehpoint-verification.dns.example.com", 16, _encode_txt_rdata(f"{ws_tok} ".encode("ascii"))),
-                    ("_cehpoint-verification.dns.example.com", 16, _encode_txt_rdata(f"  {ws_tok}  ".encode("ascii"))),
-                    ("_cehpoint-verification.dns.example.com", 16, _encode_txt_rdata(f"\t{ws_tok}\t".encode("ascii"))),
+                    ("_wsps-verification.dns.example.com", 16, _encode_txt_rdata(f" {ws_tok}".encode("ascii"))),
+                    ("_wsps-verification.dns.example.com", 16, _encode_txt_rdata(f"{ws_tok} ".encode("ascii"))),
+                    ("_wsps-verification.dns.example.com", 16, _encode_txt_rdata(f"  {ws_tok}  ".encode("ascii"))),
+                    ("_wsps-verification.dns.example.com", 16, _encode_txt_rdata(f"\t{ws_tok}\t".encode("ascii"))),
                 ),
             )
 
@@ -716,7 +716,7 @@ class TestDNSTXTClientAndVerification:
         empty_resolv.write_text("# no nameservers\n", encoding="utf-8")
         with pytest.raises(DNSLookupError) as err:
             query_dns_txt_records(
-                "_cehpoint-verification.dnserr.example.com",
+                "_wsps-verification.dnserr.example.com",
                 resolv_conf_path=str(empty_resolv),
             )
         assert err.value.error_code == "dns_config_error"
@@ -724,7 +724,7 @@ class TestDNSTXTClientAndVerification:
     def test_dns_wire_rejects_wrong_qid_qr0_question_mismatch_malformed_tcp_and_bounds(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        qname = "_cehpoint-verification.dnswire.example.com"
+        qname = "_wsps-verification.dnswire.example.com"
 
         # 1. Wrong transaction ID (QID mismatch) is ignored until timeout.
         with _run_dns_udp_server(
@@ -750,8 +750,8 @@ class TestDNSTXTClientAndVerification:
         with _run_dns_udp_server(
             lambda q: _build_dns_response(
                 q,
-                override_qname="_cehpoint-verification.other.example.com",
-                answers=((qname, 16, _encode_txt_rdata(b"cehpoint-verify-ABCDEFGHIJKLMNOPQRSTUVWXYZ")),),
+                override_qname="_wsps-verification.other.example.com",
+                answers=((qname, 16, _encode_txt_rdata(b"wsps-verify-ABCDEFGHIJKLMNOPQRSTUVWXYZ")),),
             )
         ) as p_qm:
             with pytest.raises(DNSLookupError) as exc_qm:
@@ -869,7 +869,7 @@ class TestDNSTXTClientAndVerification:
     def test_dns_parser_malformed_packets_pointers_oversize_limits_and_sender_spoof_guard(
         self,
     ) -> None:
-        qname = "_cehpoint-verification.hardening.example.com"
+        qname = "_wsps-verification.hardening.example.com"
 
         # 1. Malformed packets (<12B header, unsupported label tag 0x80, non-zero opcode,
         # truncated RR RDATA, truncated TXT segment length, oversized TXT exceeding max_record_chars).
@@ -953,8 +953,8 @@ class TestDNSTXTClientAndVerification:
         real_sock.bind(("127.0.0.1", 0))
         real_port = real_sock.getsockname()[1]
         stop_spoof = threading.Event()
-        valid_reply_token = "cehpoint-verify-AUTHENTIC_SERVER_REPLY_123456"
-        spoofed_token = "cehpoint-verify-SPOOFED_ATTACKER_REPLY_123456"
+        valid_reply_token = "wsps-verify-AUTHENTIC_SERVER_REPLY_123456"
+        spoofed_token = "wsps-verify-SPOOFED_ATTACKER_REPLY_123456"
 
         def _serve_with_spoof() -> None:
             real_sock.settimeout(2.0)
@@ -994,7 +994,7 @@ class TestDNSTXTClientAndVerification:
         _, sites, challenges, _, svc = _setup_services()
         site = sites.register_site(name="TCP TC1", target_url="https://tcfail.example.com", now=_T0)
         issued = svc.issue_challenge(site.id, method="dns_txt", now=_T0)
-        qname = "_cehpoint-verification.tcfail.example.com"
+        qname = "_wsps-verification.tcfail.example.com"
 
         def _tc1_with_valid_token(query: bytes) -> bytes:
             return _build_dns_response(
@@ -1024,8 +1024,8 @@ class TestDNSTXTClientAndVerification:
             assert out.site.verification_status == "unverified"
 
     def test_dns_wire_rejects_zero_or_multiple_questions(self) -> None:
-        qname = "_cehpoint-verification.qdcount.example.com"
-        token_rdata = _encode_txt_rdata(b"cehpoint-verify-ABCDEFGHIJKLMNOPQRSTUVWXYZ")
+        qname = "_wsps-verification.qdcount.example.com"
+        token_rdata = _encode_txt_rdata(b"wsps-verify-ABCDEFGHIJKLMNOPQRSTUVWXYZ")
 
         def _make_custom_qd_reply(
             query: bytes,
@@ -1067,7 +1067,7 @@ class TestDNSTXTClientAndVerification:
                 q,
                 questions=(
                     (qname, 16, 1),
-                    ("_cehpoint-verification.attacker.example.com", 16, 1),
+                    ("_wsps-verification.attacker.example.com", 16, 1),
                 ),
             )
         ) as p_qd2_mismatch:
@@ -1082,7 +1082,7 @@ class TestDNSTXTClientAndVerification:
 
 
 class TestHTTPFileTokenAndRedirectGuards:
-    """Verify `.well-known/cehpoint-verification.txt` verification via safe_request with max_redirects=0."""
+    """Verify `.well-known/wsps-verification.txt` verification via safe_request with max_redirects=0."""
 
     def test_file_token_https_end_to_end_content_type_body_and_redirect_blocking(
         self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
@@ -1140,7 +1140,7 @@ class TestHTTPFileTokenAndRedirectGuards:
             # 1. All redirects (same-origin, external, loopback, RFC1918, cloud metadata) are blocked (max_redirects=0).
             unconnected_targets: list[str] = [
                 f"https://{hostname}:{port}/other.txt",
-                "https://evil.example.org/.well-known/cehpoint-verification.txt",
+                "https://evil.example.org/.well-known/wsps-verification.txt",
                 "http://127.0.0.1/latest",
                 "http://10.0.0.1/secret",
                 "http://169.254.169.254/latest/meta-data/",
@@ -1208,7 +1208,7 @@ class TestHTTPFileTokenAndRedirectGuards:
             assert ok_out.challenge.status == "verified"
             assert ok_out.site.verification_status == "verified"
             assert ok_out.site.verification_method == "file_token"
-            assert all(p == "/.well-known/cehpoint-verification.txt" for p in requested_paths)
+            assert all(p == "/.well-known/wsps-verification.txt" for p in requested_paths)
 
             # LF line ending also verifies cleanly.
             ch3 = svc.issue_challenge(site.id, method="file_token", now=_T0 + timedelta(seconds=60))
@@ -1235,7 +1235,7 @@ class TestHTTPFileTokenAndRedirectGuards:
             target_origin=f"https://{hostname}:{port}",
             hostname=hostname,
             method="file_token",
-        ).endswith(":%d/.well-known/cehpoint-verification.txt" % port)
+        ).endswith(":%d/.well-known/wsps-verification.txt" % port)
 
     def test_file_token_ssrf_mixed_dns_tls_mismatch_and_timeout(
         self, tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
@@ -1470,7 +1470,7 @@ class TestExpiryExhaustionDriftAndConcurrency:
         fail_svc = OwnershipVerificationService(
             challenges,
             site_repo=sites,
-            txt_resolver=lambda _q: ("cehpoint-verify-WRONG_TOKEN_NEVER_MATCHES_0000",),
+            txt_resolver=lambda _q: ("wsps-verify-WRONG_TOKEN_NEVER_MATCHES_0000",),
         )
         exh_issuance = fail_svc.issue_challenge(
             s_re.id, method="dns_txt", max_attempts=2, now=_T0 + timedelta(seconds=2)
@@ -1505,7 +1505,7 @@ class TestExpiryExhaustionDriftAndConcurrency:
                 q,
                 answers=(
                     (
-                        "_cehpoint-verification.concverify.example.com",
+                        "_wsps-verification.concverify.example.com",
                         16,
                         _encode_txt_rdata(issued.raw_token.encode("ascii")),
                     ),

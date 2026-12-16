@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from cehpoint_scanner.checks.models import (
+from website_security_posture_scanner.checks.models import (
     CheckResult,
     CheckStatus,
     FindingObservation,
@@ -12,7 +12,7 @@ from cehpoint_scanner.checks.models import (
     RemediationGuidance,
     Severity,
 )
-from cehpoint_scanner.scoring import (
+from website_security_posture_scanner.scoring import (
     PROVISIONAL_SEVERITY_WEIGHTS,
     PostureLabel,
     compute_posture_score,
